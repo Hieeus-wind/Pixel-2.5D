@@ -1,0 +1,26 @@
+{
+    "name": "Aetherlands.UI",
+    "rootNamespace": "Aetherlands.UI",
+    "references": [
+        "Aetherlands.Coast",
+        "Aetherlands.Character",
+        "Aetherlands.Persistence",
+        "Aetherlands.AppFlow",
+        "Aetherlands.Combat",
+        "Aetherlands.Economy",
+        "Aetherlands.Networking",
+        "Aetherlands.Vitals",
+        "Fusion.Unity",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 924bb938bd33c6940a65cc0481ed9ac2, type: 3}
+  m_Name: enemy_spore_creature
+  m_EditorClassIdentifier: Aetherlands.Combat::Aetherlands.Combat.EnemyDefinition
+  enemyId: enemy_spore_creature
+  displayName: Spore Creature
+  archetype: 1
+  isBoss: 0
+  maxHp: 55
+  attackDamage: 14
+  defense: 2
+  moveSpeed: 2.4
+  knockbackResistance: 0.1
+  aggroRange: 7.5
+  leashRange: 12.5
+  attackRange: 5.5
+  telegraphDuration: 0.6
+  attackDuration: 0.25
+  recoveryDuration: 1
+  staggerThreshold: 25
+  staggerDuration: 0.6
+  respawnSeconds: 22
+  projectileSpeed: 7.5
+  xpReward: 30
+  goldRewardMin: 10
+  goldRewardMax: 16

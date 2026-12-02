@@ -3,8 +3,11 @@
     "rootNamespace": "Aetherlands.Integration",
     "references": [
         "Aetherlands.Coast",
+        "Aetherlands.Economy",
         "Aetherlands.Fishing",
         "Aetherlands.Networking",
+        "Aetherlands.UI",
+        "Aetherlands.Vitals",
         "Fusion.Unity"
     ],
     "includePlatforms": [],

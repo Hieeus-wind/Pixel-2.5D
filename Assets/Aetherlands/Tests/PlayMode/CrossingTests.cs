@@ -7,6 +7,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Aetherlands.UI;
 using UnityEditor.SceneManagement;
 namespace Aetherlands.Coast.Tests
 {
@@ -29,6 +30,7 @@ namespace Aetherlands.Coast.Tests
             scene=SceneManager.GetSceneByPath(ScenePath);SceneManager.SetActiveScene(scene);
             foreach(var root in scene.GetRootGameObjects())if(root.TryGetComponent(out motor))break;
             Assert.IsNotNull(motor);keyboard=InputSystem.AddDevice<Keyboard>();yield return null;
+            foreach(var root in scene.GetRootGameObjects())if(root.TryGetComponent<CoastalGameHudController>(out var hud)){hud.CloseAllModals();break;}
         }
         [UnityTearDown] public IEnumerator TearDown()
         {

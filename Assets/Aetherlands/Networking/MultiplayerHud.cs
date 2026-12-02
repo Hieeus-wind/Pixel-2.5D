@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
 
@@ -6,11 +7,33 @@ namespace Aetherlands.Networking
     /// <summary>
     /// Code-generated, unobtrusive top-left multiplayer status and room controls panel.
     /// Avoids per-frame allocations by caching GUI styles and textures.
+    /// Automatically yields to the UGUI HUD when registered or when suppressLegacyImGui is true.
     /// </summary>
-    public sealed class MultiplayerHud : MonoBehaviour
+    public sealed partial class MultiplayerHud : MonoBehaviour
     {
+        private static readonly HashSet<int> ModernHudOwners = new HashSet<int>();
+
+        public static bool LegacyImGuiSuppressedByModernHud => ModernHudOwners.Count > 0;
+
+        public static void RegisterModernHud(Object owner)
+        {
+            if (owner != null)
+            {
+                ModernHudOwners.Add(owner.GetInstanceID());
+            }
+        }
+
+        public static void UnregisterModernHud(Object owner)
+        {
+            if (owner != null)
+            {
+                ModernHudOwners.Remove(owner.GetInstanceID());
+            }
+        }
+
         [SerializeField] private CoastalSessionRunner sessionRunner;
         [SerializeField] private bool startCollapsed;
+        public bool suppressLegacyImGui;
 
         private string _roomNameInput = CoastalSessionConfig.DefaultRoom;
         private bool _collapsed;
@@ -24,6 +47,7 @@ namespace Aetherlands.Networking
         private GUIStyle _textFieldStyle;
         private Texture2D _panelBgTexture;
         private Texture2D _buttonBgTexture;
+        private bool _wasDrawingLegacyGui;
 
         public void SetSessionRunner(CoastalSessionRunner runner)
         {
@@ -49,6 +73,12 @@ namespace Aetherlands.Networking
 
         private void OnDestroy()
         {
+            if (_wasDrawingLegacyGui)
+            {
+                Aetherlands.Coast.TravelerKeyboard.EditingChat = false;
+                _wasDrawingLegacyGui = false;
+            }
+
             if (_panelBgTexture != null)
             {
                 Destroy(_panelBgTexture);
@@ -64,11 +94,18 @@ namespace Aetherlands.Networking
 
         private void OnGUI()
         {
-            if (sessionRunner == null)
+            if (suppressLegacyImGui || LegacyImGuiSuppressedByModernHud || sessionRunner == null)
             {
+                if (_wasDrawingLegacyGui)
+                {
+                    Aetherlands.Coast.TravelerKeyboard.EditingChat = false;
+                    _wasDrawingLegacyGui = false;
+                }
+
                 return;
             }
 
+            _wasDrawingLegacyGui = true;
             EnsureStyles();
 
             const float margin = 12f;
@@ -94,6 +131,9 @@ namespace Aetherlands.Networking
             }
 
             GUILayout.EndArea();
+            if (sessionRunner.State == CoastalSessionState.Connected && CoastalWorldRecord.Active != null)
+                DrawExchange(CoastalWorldRecord.Active);
+            else Aetherlands.Coast.TravelerKeyboard.EditingChat = false;
         }
 
         private void DrawBody()

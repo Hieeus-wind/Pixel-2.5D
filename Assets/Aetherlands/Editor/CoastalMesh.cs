@@ -22,6 +22,19 @@ namespace Aetherlands.Coast.Editor
             for(int i=0;i<4;i++)colors.Add(tint);
             triangles.Add(first);triangles.Add(first+1);triangles.Add(first+2);triangles.Add(first);triangles.Add(first+2);triangles.Add(first+3);
         }
+        public void Box(Vector3 center,Vector3 size,Color tint)
+        {
+            float hx=size.x*.5f,hy=size.y*.5f,hz=size.z*.5f;
+            var p000=center+new Vector3(-hx,-hy,-hz);var p100=center+new Vector3(hx,-hy,-hz);
+            var p110=center+new Vector3(hx,hy,-hz);var p010=center+new Vector3(-hx,hy,-hz);
+            var p001=center+new Vector3(-hx,-hy,hz);var p101=center+new Vector3(hx,-hy,hz);
+            var p111=center+new Vector3(hx,hy,hz);var p011=center+new Vector3(-hx,hy,hz);
+            Face(p010,p011,p111,p110,tint);
+            Face(p000,p010,p110,p100,tint*.93f);
+            Face(p101,p111,p011,p001,tint*.82f);
+            Face(p100,p110,p111,p101,tint*.88f);
+            Face(p001,p011,p010,p000,tint*.84f);
+        }
         public void Beam(Vector3 a,Vector3 b,float width,float depth,Color tint)
         {
             var axis=(b-a).normalized;

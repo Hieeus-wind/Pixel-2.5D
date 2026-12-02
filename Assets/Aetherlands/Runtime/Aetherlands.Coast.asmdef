@@ -1,1 +1,1 @@
-{"name":"Aetherlands.Coast","references":["Unity.InputSystem"]}
+{"name":"Aetherlands.Coast","references":["Unity.InputSystem","Aetherlands.Character"]}

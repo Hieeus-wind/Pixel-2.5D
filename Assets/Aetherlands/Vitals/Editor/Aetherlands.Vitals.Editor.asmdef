@@ -1,0 +1,10 @@
+{
+  "name": "Aetherlands.Vitals.Editor",
+  "rootNamespace": "Aetherlands.Vitals.Editor",
+  "references": [
+    "Aetherlands.Vitals"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

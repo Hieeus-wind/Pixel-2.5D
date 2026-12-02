@@ -1,0 +1,14 @@
+{
+  "name": "Aetherlands.Vitals.EditTests",
+  "rootNamespace": "Aetherlands.Vitals.Tests",
+  "references": [
+    "Aetherlands.Vitals",
+    "Aetherlands.Vitals.Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

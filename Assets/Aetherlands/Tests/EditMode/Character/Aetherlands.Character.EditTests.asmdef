@@ -1,0 +1,13 @@
+{
+  "name": "Aetherlands.Character.EditTests",
+  "rootNamespace": "Aetherlands.Character.Tests",
+  "references": [
+    "Aetherlands.Character"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

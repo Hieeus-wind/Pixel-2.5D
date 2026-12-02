@@ -40,6 +40,16 @@ namespace Aetherlands.Networking
         private PlayerRef _lastMasterClient;
         private Transform _savedSoloCameraTarget;
         private bool _isShuttingDown;
+        private int _connectAttemptId;
+        private bool _localTravelerSpawnFailed;
+        private bool _localPlayerJoined;
+
+        /// <summary>
+        /// Optional spawn origin resolver (e.g., bound by a gameplay scene HUD to resolve a ZoneSpawnPoint)
+        /// keeping Aetherlands.Networking acyclic from Aetherlands.AppFlow.
+        /// When returning a position, local NetworkedTraveler spawns at origin + CoastalZoneRoomPolicy.GetPortalSpawnOffset(peerSlot).
+        /// </summary>
+        public static Func<Vector3?> CustomSpawnOriginResolver;
 
         public CoastalSessionConfig SessionConfig => sessionConfig;
         public CoastalSessionState State { get; private set; } = CoastalSessionState.LocalSolo;
@@ -87,6 +97,8 @@ namespace Aetherlands.Networking
         public PlayerRef LocalPlayer => _runner != null && _runner.IsRunning ? _runner.LocalPlayer : PlayerRef.None;
         public PlayerRef MasterClient => _runner != null && _runner.IsRunning ? _runner.GetMasterClient() : PlayerRef.None;
         public bool IsMasterClient => _runner != null && _runner.IsRunning && _runner.IsSharedModeMasterClient;
+        public bool IsInSharedRoom => State == CoastalSessionState.Connected && _runner != null && _runner.IsRunning;
+        public string LocalDisplayName => CoastalPlayerProfile.LocalDisplayName;
 
         public CoastalVersionValidationResult VersionGateStatus
         {
@@ -110,6 +122,56 @@ namespace Aetherlands.Networking
         public event Action<CoastalSessionState> OnStateChanged;
         public event Action<PlayerRef> OnMasterClientChanged;
         public event Action<NetworkedTraveler> OnLocalTravelerSpawned;
+        public event Action<PlayerRef> OnPlayerJoinedRoom;
+        public event Action<PlayerRef> OnPlayerLeftRoom;
+
+        /// <summary>
+        /// Immediately replays the current session state to a newly subscribed listener
+        /// (for example when UI initializes after CoastalEditorRoom has already started joining).
+        /// </summary>
+        public void SyncStateToListener(Action<CoastalSessionState> listener)
+        {
+            listener?.Invoke(State);
+        }
+
+        public string SetLocalDisplayName(string rawName)
+        {
+            string sanitized = CoastalPlayerProfile.SetLocalDisplayName(rawName);
+            if (_localTraveler != null && _localTraveler.IsLocalTraveler)
+            {
+                _localTraveler.SetDisplayName(sanitized);
+            }
+
+            return sanitized;
+        }
+
+        public string GetPeerDisplayName(PlayerRef player)
+        {
+            if (player.IsNone)
+            {
+                return CoastalPlayerProfile.DefaultNamePrefix;
+            }
+
+            if (_runner != null && _runner.IsRunning && _runner.TryGetPlayerObject(player, out NetworkObject obj) && obj != null)
+            {
+                NetworkedTraveler traveler = obj.GetComponent<NetworkedTraveler>();
+                if (traveler != null)
+                {
+                    string replicated = traveler.DisplayName.ToString();
+                    if (!string.IsNullOrWhiteSpace(replicated))
+                    {
+                        return replicated;
+                    }
+                }
+            }
+
+            if (player == LocalPlayer)
+            {
+                return CoastalPlayerProfile.LocalDisplayName;
+            }
+
+            return $"P{player.PlayerId}";
+        }
 
         public void ConfigureSceneReferences(
             CoastalSessionConfig config,
@@ -141,23 +203,38 @@ namespace Aetherlands.Networking
                 return;
             }
 
+            if (State == CoastalSessionState.Connected
+                && _runner.IsSharedModeMasterClient
+                && CoastalWorldRecord.Active == null
+                && CanSpawnOnRunner(_runner))
+            {
+                EnsureWorldRecordSpawned(_runner);
+            }
+
             BindActiveWorldRecordIfNeeded();
             CheckMasterClientChanged(_runner);
         }
 
         private void OnDestroy()
         {
+            _connectAttemptId++;
             UnbindWorldRecord();
 
             if (_runner != null)
             {
-                _runner.RemoveCallbacks(this);
-                if (_runner.IsRunning)
-                {
-                    _runner.Shutdown(destroyGameObject: false);
-                }
-
+                NetworkRunner runnerToCleanup = _runner;
+                GameObject runnerGo = runnerToCleanup.gameObject;
                 _runner = null;
+
+                runnerToCleanup.RemoveCallbacks(this);
+                if (runnerToCleanup.IsRunning)
+                {
+                    runnerToCleanup.Shutdown(destroyGameObject: true);
+                }
+                else if (runnerGo != null)
+                {
+                    Destroy(runnerGo);
+                }
             }
         }
 
@@ -173,12 +250,15 @@ namespace Aetherlands.Networking
 
         public async Task<bool> StartSharedSessionAsync(string roomName = null)
         {
-            if (State == CoastalSessionState.Connecting || State == CoastalSessionState.Connected)
+            if (!CoastalSessionTransitionPolicy.CanStartJoin(State))
             {
                 return State == CoastalSessionState.Connected;
             }
 
-            if (!IsPhotonAppIdConfigured)
+            if (!PhotonAppSettings.TryGetGlobal(out PhotonAppSettings globalSettings)
+                || globalSettings == null
+                || globalSettings.AppSettings == null
+                || string.IsNullOrWhiteSpace(globalSettings.AppSettings.AppIdFusion))
             {
                 SetState(
                     CoastalSessionState.Error,
@@ -194,53 +274,152 @@ namespace Aetherlands.Networking
                 return false;
             }
 
-            CacheSceneReferences();
-            ActiveRoomName = string.IsNullOrWhiteSpace(roomName)
-                ? (sessionConfig != null ? sessionConfig.EffectiveRoomName : CoastalSessionConfig.DefaultRoom)
-                : roomName.Trim();
+            if (_runner != null)
+            {
+                CleanupRunnerObject();
+            }
 
+            CacheSceneReferences();
+            string defaultRoom = sessionConfig != null ? sessionConfig.EffectiveRoomName : CoastalSessionConfig.DefaultRoom;
+            ActiveRoomName = CoastalRoomNamePolicy.NormalizeRoomName(roomName, defaultRoom);
+
+            // Keep Unity Multiplayer Play Mode background windows ticking so Fusion does not time out.
+            Application.runInBackground = true;
+
+            int attemptId = ++_connectAttemptId;
+            _localTravelerSpawnFailed = false;
+            _localPlayerJoined = false;
             SetState(CoastalSessionState.Connecting, $"Joining shared room '{ActiveRoomName}'...");
 
+            // Create NetworkRunner on a root GameObject so Fusion's internal DontDestroyOnLoad succeeds without warnings.
             GameObject runnerGo = new GameObject($"FusionRunner_{ActiveRoomName}");
-            runnerGo.transform.SetParent(transform, false);
 
-            _runner = runnerGo.AddComponent<NetworkRunner>();
-            _runner.ProvideInput = true;
-            _runner.AddCallbacks(this);
+            NetworkRunner runner = runnerGo.AddComponent<NetworkRunner>();
+            _runner = runner;
+            runner.ProvideInput = true;
+            runner.AddCallbacks(this);
 
             NetworkSceneManagerDefault sceneManager = runnerGo.AddComponent<NetworkSceneManagerDefault>();
-            Scene activeScene = SceneManager.GetActiveScene();
-            SceneRef sceneRef = activeScene.buildIndex >= 0
-                ? SceneRef.FromIndex(activeScene.buildIndex)
-                : default;
+            var cloud = new FusionAppSettings();
+            globalSettings.AppSettings.CopyTo(cloud);
+            cloud.FixedRegion = "asia";
+            cloud.AppVersion = "coastal-exchange-1";
+
+            CoastalZoneRoomPolicy.TryParseRoomName(ActiveRoomName, out string parsedChannel, out string parsedZoneId);
+            Dictionary<string, SessionProperty> sessionProperties = CoastalZoneRoomPolicy.BuildSessionProperties(
+                parsedChannel,
+                parsedZoneId,
+                cloud.AppVersion);
 
             StartGameArgs startArgs = new StartGameArgs
             {
                 GameMode = GameMode.Shared,
                 SessionName = ActiveRoomName,
                 PlayerCount = MaxPlayers,
-                Scene = sceneRef,
+                IsOpen = true,
+                IsVisible = true,
+                SessionProperties = sessionProperties,
+                CustomPhotonAppSettings = cloud,
                 SceneManager = sceneManager
             };
 
-            StartGameResult result = await _runner.StartGame(startArgs);
+            StartGameResult result;
+            try
+            {
+                result = await runner.StartGame(startArgs);
+            }
+            catch (Exception ex)
+            {
+                if (this == null || !CoastalSessionTransitionPolicy.ShouldReportConnectFailure(attemptId == _connectAttemptId, _isShuttingDown))
+                {
+                    if (runnerGo != null)
+                    {
+                        Destroy(runnerGo);
+                    }
+                    return false;
+                }
+
+                CleanupRunnerObject();
+                RestoreLocalSoloPlay();
+                SetState(CoastalSessionState.Error, $"Failed to join '{ActiveRoomName}': {ex.Message}");
+                return false;
+            }
+
+            if (this == null || attemptId != _connectAttemptId || _runner != runner)
+            {
+                if (runnerGo != null && _runner != runner)
+                {
+                    Destroy(runnerGo);
+                }
+                return false;
+            }
 
             if (!result.Ok)
             {
-                string message = $"Failed to join '{ActiveRoomName}': {result.ShutdownReason} {result.ErrorMessage}".Trim();
+                if (!CoastalSessionTransitionPolicy.ShouldReportConnectFailure(attemptId == _connectAttemptId, _isShuttingDown))
+                {
+                    return false;
+                }
+
+                string detail = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                    ? result.ShutdownReason.ToString()
+                    : $"{result.ShutdownReason}: {result.ErrorMessage.Trim()}";
+                string message = $"Failed to join '{ActiveRoomName}' ({detail}).";
                 CleanupRunnerObject();
                 RestoreLocalSoloPlay();
                 SetState(CoastalSessionState.Error, message);
                 return false;
             }
 
-            _lastMasterClient = _runner.GetMasterClient();
+            if (CanSpawnOnRunner(runner))
+            {
+                if (runner.IsSharedModeMasterClient)
+                {
+                    EnsureWorldRecordSpawned(runner);
+                }
+
+                BindActiveWorldRecordIfNeeded();
+
+                if (!_localTravelerSpawnFailed && _localTraveler == null)
+                {
+                    TrySpawnLocalTraveler(runner, runner.LocalPlayer);
+                }
+            }
+            else
+            {
+                BindActiveWorldRecordIfNeeded();
+            }
+
+            if (_localTravelerSpawnFailed)
+            {
+                string errorMsg = string.IsNullOrWhiteSpace(LastStatusMessage)
+                    ? "Runner.Spawn returned null for NetworkedTraveler."
+                    : LastStatusMessage;
+                _isShuttingDown = true;
+                try
+                {
+                    await runner.Shutdown(destroyGameObject: false);
+                }
+                finally
+                {
+                    _isShuttingDown = false;
+                    CleanupRunnerObject();
+                    RestoreLocalSoloPlay();
+                    SetState(CoastalSessionState.Error, errorMsg);
+                }
+
+                return false;
+            }
+
+            _lastMasterClient = runner.GetMasterClient();
             SetState(CoastalSessionState.Connected, $"Connected to '{ActiveRoomName}' (Shared Mode).");
             return true;
         }
 
         public async Task LeaveSessionAndReturnToLocalAsync()
         {
+            _connectAttemptId++;
+
             if (_runner == null)
             {
                 RestoreLocalSoloPlay();
@@ -265,8 +444,11 @@ namespace Aetherlands.Networking
             {
                 _isShuttingDown = false;
                 CleanupRunnerObject();
-                RestoreLocalSoloPlay();
-                SetState(CoastalSessionState.LocalSolo, "Returned to local solo play.");
+                if (this != null)
+                {
+                    RestoreLocalSoloPlay();
+                    SetState(CoastalSessionState.LocalSolo, "Returned to local solo play.");
+                }
             }
         }
 
@@ -274,57 +456,58 @@ namespace Aetherlands.Networking
 
         public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
         {
+            if (runner != _runner)
+            {
+                return;
+            }
+
+            if (!player.IsNone && player == runner.LocalPlayer)
+            {
+                _localPlayerJoined = true;
+            }
+
             CheckMasterClientChanged(runner);
 
-            if (runner.IsSharedModeMasterClient)
+            if (runner.IsSharedModeMasterClient && CanSpawnOnRunner(runner))
             {
                 EnsureWorldRecordSpawned(runner);
             }
 
-            bool hasExisting = runner.TryGetPlayerObject(player, out NetworkObject existingObj) && existingObj != null;
-            if (!CoastalSpawnPolicy.ShouldSpawnForJoinedPlayer(
-                player.RawEncoded,
-                runner.LocalPlayer.RawEncoded,
-                hasExisting))
+            BindActiveWorldRecordIfNeeded();
+
+            if (!TrySpawnLocalTraveler(runner, player))
             {
                 return;
             }
 
-            int peerSlot = Mathf.Max(0, PeerCount - 1);
-            Vector3 spawnPos = sessionConfig != null
-                ? sessionConfig.ComputeSpawnPosition(peerSlot)
-                : CoastalSpawnPolicy.ComputeSpawnPosition(new Vector3(0f, 0.015f, 0.9f), peerSlot, 0.85f);
-
-            NetworkObject spawned = runner.Spawn(travelerPrefab, spawnPos, Quaternion.identity, player);
-            if (spawned == null)
-            {
-                SetState(CoastalSessionState.Error, "Runner.Spawn returned null for NetworkedTraveler.");
-                return;
-            }
-
-            runner.SetPlayerObject(player, spawned);
-
-            _localTraveler = spawned.GetComponent<NetworkedTraveler>();
-            if (_localTraveler != null)
-            {
-                DisableLocalSoloAvatar();
-                if (sceneCamera != null)
-                {
-                    _localTraveler.BindCamera(sceneCamera);
-                }
-
-                ApplyVersionGateToLocalTraveler();
-                OnLocalTravelerSpawned?.Invoke(_localTraveler);
-            }
+            OnPlayerJoinedRoom?.Invoke(player);
         }
 
         public void OnPlayerLeft(NetworkRunner runner, PlayerRef player)
         {
+            if (runner != _runner)
+            {
+                return;
+            }
+
             CheckMasterClientChanged(runner);
+            OnPlayerLeftRoom?.Invoke(player);
         }
 
         public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason)
         {
+            if (runner != _runner)
+            {
+                return;
+            }
+
+            // While Connecting, StartSharedSessionAsync handles !result.Ok with the full error detail.
+            if (State == CoastalSessionState.Connecting && !_isShuttingDown)
+            {
+                LastStatusMessage = $"Session ended while connecting: {shutdownReason}";
+                return;
+            }
+
             bool wasExpected = _isShuttingDown || shutdownReason == ShutdownReason.Ok;
             CleanupRunnerObject();
             RestoreLocalSoloPlay();
@@ -341,6 +524,17 @@ namespace Aetherlands.Networking
 
         public void OnConnectFailed(NetworkRunner runner, NetAddress remoteAddress, NetConnectFailedReason reason)
         {
+            if (runner != _runner)
+            {
+                return;
+            }
+
+            if (State == CoastalSessionState.Connecting)
+            {
+                LastStatusMessage = $"Connect failed ({reason}).";
+                return;
+            }
+
             CleanupRunnerObject();
             RestoreLocalSoloPlay();
             SetState(CoastalSessionState.Error, $"Connect failed ({reason}).");
@@ -348,11 +542,21 @@ namespace Aetherlands.Networking
 
         public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
         {
+            if (runner != _runner)
+            {
+                return;
+            }
+
             LastStatusMessage = $"Disconnected from server: {reason}";
         }
 
         public void OnConnectedToServer(NetworkRunner runner)
         {
+            if (runner != _runner)
+            {
+                return;
+            }
+
             LastStatusMessage = $"Connected to '{ActiveRoomName}'.";
         }
 
@@ -372,9 +576,79 @@ namespace Aetherlands.Networking
 
         #endregion
 
+        private bool CanSpawnOnRunner(NetworkRunner runner)
+        {
+            return _localPlayerJoined
+                && runner != null
+                && runner.IsRunning
+                && runner.CanSpawn
+                && !runner.LocalPlayer.IsNone;
+        }
+
+        private bool TrySpawnLocalTraveler(NetworkRunner runner, PlayerRef player)
+        {
+            if (!CanSpawnOnRunner(runner))
+            {
+                return true;
+            }
+
+            bool hasExisting = runner.TryGetPlayerObject(player, out NetworkObject existingObj) && existingObj != null;
+            if (!CoastalSpawnPolicy.ShouldSpawnForJoinedPlayer(
+                player.RawEncoded,
+                runner.LocalPlayer.RawEncoded,
+                hasExisting))
+            {
+                return true;
+            }
+
+            int peerSlot = Mathf.Max(0, PeerCount - 1);
+            Vector3? customOrigin = CustomSpawnOriginResolver?.Invoke();
+            Vector3 spawnPos;
+            if (customOrigin.HasValue)
+            {
+                spawnPos = customOrigin.Value + CoastalZoneRoomPolicy.GetPortalSpawnOffset(peerSlot);
+            }
+            else
+            {
+                spawnPos = sessionConfig != null
+                    ? sessionConfig.ComputeSpawnPosition(peerSlot)
+                    : CoastalSpawnPolicy.ComputeSpawnPosition(new Vector3(0f, 0.015f, 0.9f), peerSlot, 0.85f);
+            }
+
+            NetworkObject spawned = runner.Spawn(travelerPrefab, spawnPos, Quaternion.identity, player);
+            if (spawned == null)
+            {
+                _localTravelerSpawnFailed = true;
+                LastStatusMessage = "Runner.Spawn returned null for NetworkedTraveler.";
+                if (State != CoastalSessionState.Connecting)
+                {
+                    SetState(CoastalSessionState.Error, LastStatusMessage);
+                }
+                return false;
+            }
+
+            runner.SetPlayerObject(player, spawned);
+
+            _localTraveler = spawned.GetComponent<NetworkedTraveler>();
+            if (_localTraveler != null)
+            {
+                _localTraveler.SetDisplayName(CoastalPlayerProfile.LocalDisplayName);
+                DisableLocalSoloAvatar();
+                if (sceneCamera != null)
+                {
+                    _localTraveler.BindCamera(sceneCamera);
+                }
+
+                ApplyVersionGateToLocalTraveler();
+                OnLocalTravelerSpawned?.Invoke(_localTraveler);
+            }
+
+            return true;
+        }
+
         private void EnsureWorldRecordSpawned(NetworkRunner runner)
         {
-            if (CoastalWorldRecord.Active != null || worldRecordPrefab == null)
+            if (CoastalWorldRecord.Active != null || worldRecordPrefab == null || !CanSpawnOnRunner(runner))
             {
                 return;
             }
@@ -387,6 +661,8 @@ namespace Aetherlands.Networking
                 {
                     record.Configure(sessionConfig);
                 }
+
+                BindActiveWorldRecordIfNeeded();
             }
         }
 
@@ -518,6 +794,7 @@ namespace Aetherlands.Networking
         {
             UnbindWorldRecord();
             _lastMasterClient = PlayerRef.None;
+            _localPlayerJoined = false;
 
             if (_runner != null)
             {

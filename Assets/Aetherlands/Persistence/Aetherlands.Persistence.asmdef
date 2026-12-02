@@ -1,0 +1,7 @@
+{
+  "name": "Aetherlands.Persistence",
+  "rootNamespace": "Aetherlands.Persistence",
+  "references": [
+    "Aetherlands.Character"
+  ]
+}

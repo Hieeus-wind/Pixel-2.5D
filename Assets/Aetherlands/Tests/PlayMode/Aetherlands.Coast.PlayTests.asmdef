@@ -1,1 +1,18 @@
-{"name":"Aetherlands.Coast.PlayTests","references":["Aetherlands.Coast","Unity.InputSystem"],"optionalUnityReferences":["TestAssemblies"]}
+{
+  "name": "Aetherlands.Coast.PlayTests",
+  "references": [
+    "Aetherlands.Coast",
+    "Aetherlands.AppFlow",
+    "Aetherlands.Character",
+    "Aetherlands.Combat",
+    "Aetherlands.Persistence",
+    "Aetherlands.Economy",
+    "Aetherlands.Vitals",
+    "Aetherlands.UI",
+    "Aetherlands.Networking",
+    "Unity.InputSystem"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

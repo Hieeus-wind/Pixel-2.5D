@@ -2,8 +2,8 @@
     "owner": "AetherForge.CoastalCrossing",
     "version": 1,
     "seed": 7319,
-    "digest": "736e1d76d390d47784dea229d9c15219",
-    "rigDigest": "5d06b4dbbc68981abf0c7c507cdc828b",
+    "digest": "4559c13dd7e066827ae1fd2f29ce4fbb",
+    "rigDigest": "27fd54bfce0d54e749b50e2551c6b323",
     "complete": true,
     "paths": [
         "Assets/Aetherlands/Generated/Scenes/CoastalBenchmark.unity",

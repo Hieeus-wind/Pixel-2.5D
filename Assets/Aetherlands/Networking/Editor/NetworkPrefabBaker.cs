@@ -170,6 +170,8 @@ namespace Aetherlands.Networking.Editor
                 view.portrait = spriteRenderer;
                 view.frames = frames ?? Array.Empty<Sprite>();
 
+                root.AddComponent<TravelerHeldItemView>();
+
                 TravelerMotor motor = root.AddComponent<TravelerMotor>();
                 motor.recipe = recipe;
                 motor.view = view;

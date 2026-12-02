@@ -6,14 +6,29 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/Aetherlands/Generated/Scenes/00_Bootstrap.unity
+    guid: a43518a2159f70b47a9e9552d8b7b73c
   - enabled: 1
-    path: Assets/Photon/FusionDemos/Fusion-Intro-Shared/Scenes/FusionIntroShared.unity
-    guid: 00000000000000000000000000000000
+    path: Assets/Aetherlands/Generated/Scenes/01_Auth.unity
+    guid: fae9773ee629bfb4e8c9fc8db4797fb4
   - enabled: 1
-    path: Assets/Photon/FusionMenu/FusionSampleMenu.unity
-    guid: 74c3b330900a03442806ce69f1fe5955
+    path: Assets/Aetherlands/Generated/Scenes/02_Character.unity
+    guid: b1c6d013067bc0445a18866306137c8a
+  - enabled: 1
+    path: Assets/Aetherlands/Generated/Scenes/03_ServerLobby.unity
+    guid: 876528277066d61438231258e0ddefe4
+  - enabled: 1
+    path: Assets/Aetherlands/Generated/Scenes/10_CoastalCrossing.unity
+    guid: 6f42f243d70048e4b995ab32c767a309
+  - enabled: 1
+    path: Assets/Aetherlands/Generated/Scenes/11_CoastalVillage.unity
+    guid: 84c2771121355ab4884dde169774b15c
+  - enabled: 1
+    path: Assets/Aetherlands/Generated/Scenes/12_WhisperingForest.unity
+    guid: 4617bdf31f99f4f44a760f8c20dc9d45
+  - enabled: 1
+    path: Assets/Aetherlands/Generated/Scenes/CoastalBenchmark.unity
+    guid: e55ee83023531ec4a89f08015b6bc61f
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

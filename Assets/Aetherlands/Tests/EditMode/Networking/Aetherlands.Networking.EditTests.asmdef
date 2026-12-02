@@ -3,6 +3,7 @@
     "rootNamespace": "Aetherlands.Networking.Tests",
     "references": [
         "Aetherlands.Coast",
+        "Aetherlands.Character",
         "Aetherlands.Networking",
         "Aetherlands.Networking.Editor",
         "Fusion.Unity"

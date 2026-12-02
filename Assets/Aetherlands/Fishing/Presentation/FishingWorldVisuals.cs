@@ -113,7 +113,8 @@ namespace Aetherlands.Fishing
             Vector3 cueAnchorWorld,
             float waterSurfaceY,
             bool biteCueActive,
-            float time)
+            float time,
+            float tension = 0f)
         {
             EnsureInitialized();
 
@@ -126,7 +127,11 @@ namespace Aetherlands.Fishing
 
             if (showLineAndBobber)
             {
+                float clampedTension = Mathf.Clamp01(tension);
                 float bobOffset = 0f;
+                float bobJitterX = 0f;
+                float bobJitterZ = 0f;
+
                 if (state == FishingState.WaitingForBite)
                 {
                     bobOffset = biteCueActive
@@ -135,22 +140,65 @@ namespace Aetherlands.Fishing
                 }
                 else if (state == FishingState.HookedMinigame)
                 {
-                    bobOffset = Mathf.Sin(time * 16f) * 0.06f;
+                    float struggle = 0.45f + 0.55f * clampedTension;
+                    bobOffset = -0.04f + Mathf.Sin(time * 18f) * (0.055f * struggle);
+                    bobJitterX = Mathf.Sin(time * 14.5f) * (0.045f * struggle);
+                    bobJitterZ = Mathf.Cos(time * 11.8f) * (0.045f * struggle);
                 }
 
-                Vector3 displayBobber = bobberWorld;
-                displayBobber.y += bobOffset;
+                Vector3 displayBobber = new Vector3(
+                    bobberWorld.x + bobJitterX,
+                    bobberWorld.y + bobOffset,
+                    bobberWorld.z + bobJitterZ);
                 bobberRenderer.transform.position = displayBobber;
 
-                // Parabolic slack line during WaitingForBite, taut line during Casting/HookedMinigame.
-                float sag = state == FishingState.WaitingForBite ? 0.55f :
-                            state == FishingState.HookedMinigame ? 0.12f : 0.35f;
+                // Relaxed parabolic sag during WaitingForBite; taut vibrating line during HookedMinigame.
+                float sag;
+                if (state == FishingState.WaitingForBite)
+                {
+                    sag = biteCueActive ? 0.22f : 0.58f;
+                }
+                else if (state == FishingState.HookedMinigame)
+                {
+                    sag = Mathf.Lerp(0.06f, 0.015f, clampedTension);
+                }
+                else
+                {
+                    sag = 0.28f;
+                }
+
+                Vector3 sideAxis = Vector3.right;
+                if (state == FishingState.HookedMinigame)
+                {
+                    Vector3 delta = displayBobber - rodTipWorld;
+                    float horizLenSqr = delta.x * delta.x + delta.z * delta.z;
+                    if (horizLenSqr > 0.0001f)
+                    {
+                        float invLen = 1f / Mathf.Sqrt(horizLenSqr);
+                        sideAxis = new Vector3(-delta.z * invLen, 0f, delta.x * invLen);
+                    }
+                }
+
+                float vibAmp = state == FishingState.HookedMinigame
+                    ? Mathf.Lerp(0.014f, 0.032f, clampedTension)
+                    : 0f;
 
                 for (int i = 0; i < LineSegments; i++)
                 {
                     float t = i / (float)(LineSegments - 1);
                     Vector3 pt = Vector3.Lerp(rodTipWorld, displayBobber, t);
-                    pt.y -= 4f * t * (1f - t) * sag;
+                    float arch = 4f * t * (1f - t);
+                    pt.y -= arch * sag;
+
+                    if (vibAmp > 0f && i > 0 && i < LineSegments - 1)
+                    {
+                        float vibY = Mathf.Sin(time * 46f + t * 9.5f) * vibAmp * arch;
+                        float vibSide = Mathf.Cos(time * 58f + t * 13f) * (vibAmp * 0.6f) * arch;
+                        pt.x += sideAxis.x * vibSide;
+                        pt.y += vibY;
+                        pt.z += sideAxis.z * vibSide;
+                    }
+
                     linePoints[i] = pt;
                 }
 
@@ -180,7 +228,12 @@ namespace Aetherlands.Fishing
         /// <summary>
         /// Convenience entry point for multiplayer proxy travelers to render remote fishing visuals.
         /// </summary>
-        public void ApplyRemoteState(byte rawState, Vector3 rodTipWorld, Vector3 bobberWorld, float waterSurfaceY = -2.0f)
+        public void ApplyRemoteState(
+            byte rawState,
+            Vector3 rodTipWorld,
+            Vector3 bobberWorld,
+            float waterSurfaceY = -2.0f,
+            float tension = 0f)
         {
             FishingState state = (FishingState)rawState;
             UpdateVisuals(
@@ -190,7 +243,8 @@ namespace Aetherlands.Fishing
                 rodTipWorld + Vector3.up * 0.65f,
                 waterSurfaceY,
                 false,
-                Time.time);
+                Time.time,
+                tension);
         }
 
         void OnDestroy()

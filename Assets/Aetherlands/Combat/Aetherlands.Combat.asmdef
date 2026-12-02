@@ -1,0 +1,21 @@
+{
+  "name": "Aetherlands.Combat",
+  "rootNamespace": "Aetherlands.Combat",
+  "references": [
+    "Aetherlands.Coast",
+    "Aetherlands.Economy",
+    "Aetherlands.Vitals",
+    "Aetherlands.AppFlow",
+    "Unity.InputSystem",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

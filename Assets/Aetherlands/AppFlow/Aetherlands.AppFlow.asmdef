@@ -1,0 +1,13 @@
+{
+  "name": "Aetherlands.AppFlow",
+  "rootNamespace": "Aetherlands.AppFlow",
+  "references": [
+    "Aetherlands.Character",
+    "Aetherlands.Persistence",
+    "Aetherlands.Coast",
+    "Aetherlands.Economy",
+    "Aetherlands.Vitals",
+    "Aetherlands.Networking",
+    "Unity.InputSystem"
+  ]
+}

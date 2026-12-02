@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b815ed0720a9e9a4b9e6d48a97032f6c, type: 3}
+  m_Name: ItemCatalog
+  m_EditorClassIdentifier: Aetherlands.Economy::Aetherlands.Economy.ItemCatalog
+  items:
+  - {fileID: 11400000, guid: 1641744205e311d4181fe985f5d84f60, type: 2}
+  - {fileID: 11400000, guid: f4e4816df304bc24c9b24da722749fa3, type: 2}
+  - {fileID: 11400000, guid: 994256626ad5ae347855945bb735d6f2, type: 2}
+  - {fileID: 11400000, guid: 5412dc08fe0678c4d9cafe5b4bb10898, type: 2}
+  - {fileID: 11400000, guid: 41e55b7284070a241877993c3915b660, type: 2}
+  - {fileID: 11400000, guid: 80ddbff8e506b4044bfb90522f2ac280, type: 2}
+  - {fileID: 11400000, guid: bc4e344a9a2008341ae4bd7b23fcd8d5, type: 2}
+  - {fileID: 11400000, guid: ce0fd90d62c75b54a84a7955fb32cc84, type: 2}
+  - {fileID: 11400000, guid: b84841fd1971a3e40971ee65ae0628d7, type: 2}
+  - {fileID: 11400000, guid: b46336c008d620f4ea88bdff63192af0, type: 2}
+  - {fileID: 11400000, guid: 5196cb4ec7e94c245a63ff8224077bf7, type: 2}
+  - {fileID: 11400000, guid: 10df4d4e6d3db874a8b750882b4f97ab, type: 2}
+  - {fileID: 11400000, guid: 033a19f1d277c094e91176df1f9a04ba, type: 2}
+  - {fileID: 11400000, guid: 0745a33dae53b4845ba9931dcbee9b8d, type: 2}
+  - {fileID: 11400000, guid: 15ea837a0a7775744a1e3599eaaf1bd3, type: 2}
+  - {fileID: 11400000, guid: 26528dc3188cf574bb1b6a159a2cae2b, type: 2}
+  - {fileID: 11400000, guid: ea3ea2d3f120e824b8e15335370d3299, type: 2}

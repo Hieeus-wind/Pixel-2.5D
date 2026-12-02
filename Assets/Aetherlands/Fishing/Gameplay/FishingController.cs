@@ -26,10 +26,15 @@ namespace Aetherlands.Fishing
         [Header("Behavior")]
         public bool enableLocalInput = true;
         public bool blockTravelerMotorWhileFishing = true;
+        public bool requireEquippedRod;
+
+        const float LowManaPromptDuration = 1.8f;
 
         FishingConfig runtimeFallbackConfig;
         FishingFlowMachine machine;
         List<FishSpec> cachedSpecs;
+        TravelerHeldItemView heldItemView;
+        TravelerView travelerView;
 
         Vector3 facingDirection = Vector3.back;
         Vector3 previousPosition;
@@ -37,10 +42,17 @@ namespace Aetherlands.Fishing
         Vector3 castTargetWorld;
         Vector3 currentBobberWorld;
         bool canCastNow;
+        float lowManaPromptTimer;
 
         bool wasHoldingAction;
+        bool isHoldingActionThisFrame;
         bool motorWasEnabledBeforeFishing;
         bool motorLockedByFishing;
+
+        public bool IsFishingRodEquipped { get; set; } = true;
+        public Func<bool> TryConsumeCastMana { get; set; }
+        public bool IsEffectiveRodReady => !requireEquippedRod || IsFishingRodEquipped;
+        public bool IsLowManaPromptActive => lowManaPromptTimer > 0f;
 
         public FishingState State => machine != null ? machine.State : FishingState.Idle;
         public bool IsFishing => machine != null && machine.IsFishing;
@@ -78,6 +90,16 @@ namespace Aetherlands.Fishing
             {
                 travelerMotor = GetComponent<TravelerMotor>();
             }
+
+            travelerView = travelerMotor != null && travelerMotor.view != null
+                ? travelerMotor.view
+                : GetComponent<TravelerView>();
+            if (travelerView == null)
+            {
+                travelerView = GetComponentInChildren<TravelerView>();
+            }
+
+            EnsureHeldItemView();
 
             if (worldVisuals == null)
             {
@@ -129,6 +151,11 @@ namespace Aetherlands.Fishing
                 return;
             }
 
+            if (lowManaPromptTimer > 0f)
+            {
+                lowManaPromptTimer = Mathf.Max(0f, lowManaPromptTimer - Time.deltaTime);
+            }
+
             FishingConfig cfg = ActiveConfig;
             if (machine.State == FishingState.Idle)
             {
@@ -141,6 +168,7 @@ namespace Aetherlands.Fishing
             }
 
             ReadLocalInput(out bool isHolding, out bool pressedThisFrame, out bool releasedThisFrame, out bool cancelPressed);
+            isHoldingActionThisFrame = isHolding;
 
             if (cancelPressed && machine.IsFishing)
             {
@@ -153,11 +181,17 @@ namespace Aetherlands.Fishing
                     case FishingState.Idle:
                         if (pressedThisFrame && canCastNow)
                         {
-                            machine.BeginCharge(true);
+                            TryBeginCastCharge(true);
                         }
                         break;
 
                     case FishingState.ChargingCast:
+                        if (!IsEffectiveRodReady)
+                        {
+                            machine.Cancel();
+                            break;
+                        }
+
                         if (releasedThisFrame)
                         {
                             if (CoastalWaterSpotDetector.TryFindWaterSpot(
@@ -192,10 +226,60 @@ namespace Aetherlands.Fishing
             UpdatePresentation(cfg);
         }
 
+        /// <summary>
+        /// Attempts to start charging a cast, enforcing the equipped-rod gate and optional
+        /// cast mana cost hook. Returns true if the controller transitioned into ChargingCast.
+        /// </summary>
+        public bool TryBeginCastCharge(bool hasWaterSpot)
+        {
+            if (machine == null)
+            {
+                InitializeMachine();
+            }
+
+            if (machine.State != FishingState.Idle || !hasWaterSpot)
+            {
+                return false;
+            }
+
+            if (!IsEffectiveRodReady)
+            {
+                return false;
+            }
+
+            if (TryConsumeCastMana != null && !TryConsumeCastMana())
+            {
+                lowManaPromptTimer = LowManaPromptDuration;
+                return false;
+            }
+
+            lowManaPromptTimer = 0f;
+            return machine.BeginCharge(true);
+        }
+
+        /// <summary>
+        /// Cancels an in-progress cast charge if the Fishing Rod is no longer effectively equipped.
+        /// </summary>
+        public bool CancelChargeIfRodUnequipped()
+        {
+            if (machine != null && machine.State == FishingState.ChargingCast && !IsEffectiveRodReady)
+            {
+                machine.Cancel();
+                return true;
+            }
+
+            return false;
+        }
+
         void ReadLocalInput(out bool isHolding, out bool pressedThisFrame, out bool releasedThisFrame, out bool cancelPressed)
         {
             isHolding = false;
             cancelPressed = false;
+            if (Aetherlands.Coast.TravelerKeyboard.EditingChat)
+            {
+                pressedThisFrame = releasedThisFrame = wasHoldingAction = false;
+                return;
+            }
 
             var keyboard = Keyboard.current;
             if (keyboard != null)
@@ -238,7 +322,7 @@ namespace Aetherlands.Fishing
                 return;
             }
 
-            if (enableLocalInput)
+            if (enableLocalInput && !Aetherlands.Coast.TravelerKeyboard.EditingChat)
             {
                 var keys = Keyboard.current;
                 if (keys != null)
@@ -268,6 +352,10 @@ namespace Aetherlands.Fishing
                 facingDirection = Mathf.Abs(delta.x) > Mathf.Abs(delta.z)
                     ? (delta.x > 0f ? Vector3.right : Vector3.left)
                     : (delta.z > 0f ? Vector3.forward : Vector3.back);
+            }
+            else if (travelerView != null)
+            {
+                facingDirection = TravelerView.WorldDirectionFromFacing(travelerView.CurrentFacing);
             }
 
             previousPosition = transform.position;
@@ -299,6 +387,33 @@ namespace Aetherlands.Fishing
 
         void UpdatePresentation(FishingConfig cfg)
         {
+            float fishPullTension = ComputeFishPullTension();
+
+            if (EnsureHeldItemView())
+            {
+                Vector3 animDirection = facingDirection;
+                if (machine.State == FishingState.Casting ||
+                    machine.State == FishingState.WaitingForBite ||
+                    machine.State == FishingState.HookedMinigame)
+                {
+                    Vector3 toBobber = castTargetWorld - transform.position;
+                    toBobber.y = 0f;
+                    if (toBobber.sqrMagnitude > 0.001f)
+                    {
+                        animDirection = toBobber;
+                    }
+                }
+
+                heldItemView.SetFishingAnimation(
+                    (int)machine.State,
+                    machine.CastPower,
+                    isHoldingActionThisFrame,
+                    machine.IsBiteCueActive,
+                    fishPullTension,
+                    animDirection);
+                heldItemView.SyncPoseImmediate(Time.deltaTime);
+            }
+
             if (worldVisuals != null)
             {
                 worldVisuals.UpdateVisuals(
@@ -308,12 +423,32 @@ namespace Aetherlands.Fishing
                     transform.position + Vector3.up * 1.65f,
                     cfg.waterSurfaceY,
                     machine.IsBiteCueActive,
-                    Time.time);
+                    Time.time,
+                    fishPullTension);
             }
 
             if (overlayView != null && enableLocalInput)
             {
-                overlayView.UpdatePrompt(machine.State == FishingState.Idle && canCastNow);
+                if (machine.State == FishingState.Idle && lowManaPromptTimer > 0f)
+                {
+                    overlayView.UpdatePrompt(true, FishingOverlayView.LowManaPrompt, isWarning: true);
+                }
+                else if (machine.State == FishingState.Idle && canCastNow)
+                {
+                    if (IsEffectiveRodReady)
+                    {
+                        overlayView.UpdatePrompt(true, FishingOverlayView.DefaultCastPrompt, FishingPixelArt.Cream);
+                    }
+                    else
+                    {
+                        overlayView.UpdatePrompt(true, FishingOverlayView.EquipRodPrompt, FishingPixelArt.LanternGlow);
+                    }
+                }
+                else
+                {
+                    overlayView.UpdatePrompt(false);
+                }
+
                 overlayView.UpdateCastGauge(machine.State == FishingState.ChargingCast, machine.CastPower);
 
                 if (machine.State == FishingState.HookedMinigame && machine.ActiveMinigame != null)
@@ -330,12 +465,61 @@ namespace Aetherlands.Fishing
 
         public Vector3 GetRodTipWorldPosition()
         {
+            if (EnsureHeldItemView() && heldItemView.TryGetRodTipWorldPosition(out Vector3 rodTip))
+            {
+                return rodTip;
+            }
+
             return transform.position + new Vector3(facingDirection.x * 0.45f, 1.05f, facingDirection.z * 0.45f);
+        }
+
+        bool EnsureHeldItemView()
+        {
+            if (heldItemView != null)
+            {
+                return true;
+            }
+
+            heldItemView = GetComponent<TravelerHeldItemView>();
+            if (heldItemView == null)
+            {
+                heldItemView = GetComponentInParent<TravelerHeldItemView>();
+            }
+            if (heldItemView == null)
+            {
+                heldItemView = GetComponentInChildren<TravelerHeldItemView>();
+            }
+
+            return heldItemView != null;
+        }
+
+        float ComputeFishPullTension()
+        {
+            if (machine == null || machine.State != FishingState.HookedMinigame)
+            {
+                return 0f;
+            }
+
+            FishingMinigameSession minigame = machine.ActiveMinigame;
+            if (minigame == null)
+            {
+                return 0.5f;
+            }
+
+            float velocityFactor = Mathf.Clamp01(Mathf.Abs(minigame.FishVelocity) * 1.35f);
+            float offBarBonus = minigame.IsOverlapping ? 0f : 0.45f;
+            float slackBonus = isHoldingActionThisFrame ? 0f : 0.22f;
+            return Mathf.Clamp01(0.18f + velocityFactor * 0.55f + offBarBonus + slackBonus);
         }
 
         void HandleStateChanged(FishingState previous, FishingState next)
         {
             UpdateMotorLock(next != FishingState.Idle);
+
+            if (next == FishingState.ChargingCast && travelerView != null)
+            {
+                travelerView.SetFacing(TravelerView.FacingFromWorldDirection(facingDirection));
+            }
 
             if (overlayView != null && enableLocalInput && next == FishingState.Idle)
             {
@@ -393,7 +577,13 @@ namespace Aetherlands.Fishing
 
         void OnDisable()
         {
+            lowManaPromptTimer = 0f;
+            isHoldingActionThisFrame = false;
             UpdateMotorLock(false);
+            if (heldItemView != null)
+            {
+                heldItemView.SetFishingAnimation((int)FishingState.Idle, 0f, false, false, 0f, facingDirection);
+            }
             if (worldVisuals != null) worldVisuals.HideAll();
             if (overlayView != null) overlayView.HideAll();
         }
@@ -417,12 +607,27 @@ namespace Aetherlands.Fishing
                     {
                         if (runtimeFallbackConfig.species[i] != null)
                         {
-                            Destroy(runtimeFallbackConfig.species[i]);
+                            if (Application.isPlaying)
+                            {
+                                Destroy(runtimeFallbackConfig.species[i]);
+                            }
+                            else
+                            {
+                                DestroyImmediate(runtimeFallbackConfig.species[i]);
+                            }
                         }
                     }
                 }
 
-                Destroy(runtimeFallbackConfig);
+                if (Application.isPlaying)
+                {
+                    Destroy(runtimeFallbackConfig);
+                }
+                else
+                {
+                    DestroyImmediate(runtimeFallbackConfig);
+                }
+
                 runtimeFallbackConfig = null;
             }
         }

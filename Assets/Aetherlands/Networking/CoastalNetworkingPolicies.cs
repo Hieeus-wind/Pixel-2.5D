@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 namespace Aetherlands.Networking
@@ -219,6 +220,196 @@ namespace Aetherlands.Networking
                     _activeWorldKeys.Add(key.Trim());
                 }
             }
+        }
+    }
+
+    public enum TradeResolutionOutcome
+    {
+        Invalid = 0,
+        Accepted = 1,
+        Declined = 2,
+        Cancelled = 3
+    }
+
+    /// <summary>
+    /// Pure-C# bilateral trade validation and Master Client handover reconciliation rules.
+    /// </summary>
+    public static class CoastalTradePolicy
+    {
+        public const int MaxTradeQuantity = 99;
+
+        public static bool IsValidOfferSpec(
+            int senderId,
+            int recipientId,
+            string offeredItemId,
+            int offeredQty,
+            string requestedItemId,
+            int requestedQty)
+        {
+            if (senderId == 0 || recipientId == 0 || senderId == recipientId)
+            {
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(offeredItemId) || string.IsNullOrWhiteSpace(requestedItemId))
+            {
+                return false;
+            }
+
+            if (offeredQty < 1 || offeredQty > MaxTradeQuantity)
+            {
+                return false;
+            }
+
+            if (requestedQty < 1 || requestedQty > MaxTradeQuantity)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        public static TradeResolutionOutcome EvaluateResolution(
+            int sellerId,
+            int recipientId,
+            int actorId,
+            bool accept)
+        {
+            if (sellerId == 0 || recipientId == 0 || actorId == 0)
+            {
+                return TradeResolutionOutcome.Invalid;
+            }
+
+            if (actorId == sellerId)
+            {
+                return accept ? TradeResolutionOutcome.Invalid : TradeResolutionOutcome.Cancelled;
+            }
+
+            if (actorId == recipientId)
+            {
+                return accept ? TradeResolutionOutcome.Accepted : TradeResolutionOutcome.Declined;
+            }
+
+            return TradeResolutionOutcome.Invalid;
+        }
+
+        public struct ReconciledOfferRecord
+        {
+            public int OwnerId;
+            public int RecipientId;
+            public int OfferId;
+            public string OfferedItemId;
+            public int OfferedQty;
+            public string RequestedItemId;
+            public int RequestedQty;
+        }
+
+        /// <summary>
+        /// Reconciles active trade offers after a Master Client handover or peer disconnect.
+        /// Preserves valid offers between online peers, removes disconnected owners,
+        /// clears orphaned offers whose recipient disconnected, and keeps NextOfferId monotonic.
+        /// </summary>
+        public static int ReconcileOffersForOnlinePeers(
+            IList<ReconciledOfferRecord> records,
+            ISet<int> onlinePeerIds,
+            int currentNextOfferId)
+        {
+            int nextOfferId = Math.Max(0, currentNextOfferId);
+            if (records == null || onlinePeerIds == null)
+            {
+                return nextOfferId;
+            }
+
+            for (int i = 0; i < records.Count; i++)
+            {
+                ReconciledOfferRecord record = records[i];
+                if (record.OwnerId == 0)
+                {
+                    continue;
+                }
+
+                if (!onlinePeerIds.Contains(record.OwnerId))
+                {
+                    records[i] = default;
+                    continue;
+                }
+
+                if (record.RecipientId != 0 && !onlinePeerIds.Contains(record.RecipientId))
+                {
+                    record.RecipientId = 0;
+                    record.OfferId = 0;
+                    record.OfferedItemId = string.Empty;
+                    record.OfferedQty = 0;
+                    record.RequestedItemId = string.Empty;
+                    record.RequestedQty = 0;
+                    records[i] = record;
+                    continue;
+                }
+
+                if (record.OfferId > nextOfferId)
+                {
+                    nextOfferId = record.OfferId;
+                }
+            }
+
+            return nextOfferId;
+        }
+    }
+
+    /// <summary>
+    /// Pure-C# room name normalization and session join/retry transition guards.
+    /// </summary>
+    public static class CoastalRoomNamePolicy
+    {
+        public const int MaxRoomNameLength = 32;
+
+        public static string NormalizeRoomName(string rawRoomName, string fallbackRoomName = CoastalSessionConfig.DefaultRoom)
+        {
+            string cleaned = Clean(rawRoomName);
+            if (cleaned.Length > 0)
+            {
+                return cleaned;
+            }
+
+            string cleanedFallback = Clean(fallbackRoomName);
+            return cleanedFallback.Length > 0 ? cleanedFallback : CoastalSessionConfig.DefaultRoom;
+        }
+
+        private static string Clean(string input)
+        {
+            if (string.IsNullOrWhiteSpace(input))
+            {
+                return string.Empty;
+            }
+
+            string trimmed = input.Trim();
+            StringBuilder sb = new StringBuilder(Math.Min(trimmed.Length, MaxRoomNameLength));
+            for (int i = 0; i < trimmed.Length && sb.Length < MaxRoomNameLength; i++)
+            {
+                char c = trimmed[i];
+                if (char.IsControl(c))
+                {
+                    continue;
+                }
+
+                sb.Append(c);
+            }
+
+            return sb.ToString().Trim();
+        }
+    }
+
+    public static class CoastalSessionTransitionPolicy
+    {
+        public static bool CanStartJoin(CoastalSessionState currentState)
+        {
+            return currentState == CoastalSessionState.LocalSolo
+                || currentState == CoastalSessionState.Error;
+        }
+
+        public static bool ShouldReportConnectFailure(bool isAttemptCurrent, bool isShuttingDown)
+        {
+            return isAttemptCurrent && !isShuttingDown;
         }
     }
 }

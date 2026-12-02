@@ -1,0 +1,14 @@
+{
+  "name": "Aetherlands.Economy.EditTests",
+  "rootNamespace": "Aetherlands.Economy.Tests",
+  "references": [
+    "Aetherlands.Economy",
+    "Aetherlands.Economy.Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

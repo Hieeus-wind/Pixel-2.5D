@@ -8,10 +8,14 @@ using UnityEditor.SceneManagement;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using Aetherlands.Economy;
+using Aetherlands.Economy.Editor;
 using Aetherlands.Fishing;
 using Aetherlands.Fishing.Editor;
 using Aetherlands.Networking;
 using Aetherlands.Networking.Editor;
+using Aetherlands.Vitals;
+using Aetherlands.Vitals.Editor;
 using Fusion;
 using UnityEngine.U2D;
 using UnityEditor.U2D;
@@ -42,7 +46,7 @@ namespace Aetherlands.Coast.Editor
             var previous=File.Exists(ManifestPath)?JsonUtility.FromJson<Manifest>(File.ReadAllText(ManifestPath)):null;
             if(previous!=null && previous.owner!="AetherForge.CoastalCrossing")throw new IOException("Unexpected manifest owner");
             foreach(var p in paths)if(File.Exists(p) && (previous?.paths==null || !previous.paths.Contains(p)))throw new IOException("Unowned output: "+p);
-            var m2AssetPaths=new[]{FishingCatalogBaker.ConfigAssetPath,NetworkPrefabBaker.SessionConfigPath,NetworkPrefabBaker.TravelerPrefabPath,NetworkPrefabBaker.WorldRecordPrefabPath};
+            var m2AssetPaths=new[]{FishingCatalogBaker.ConfigAssetPath,NetworkPrefabBaker.SessionConfigPath,NetworkPrefabBaker.TravelerPrefabPath,NetworkPrefabBaker.WorldRecordPrefabPath,EconomyCatalogBaker.CatalogAssetPath,VitalsConfigBaker.ConfigAssetPath};
             bool hasM2Assets=m2AssetPaths.All(File.Exists);
             var digest=Hash128.Compute(EditorJsonUtility.ToJson(recipe)+string.Join("",Directory.GetFiles("Assets/Aetherlands","*.cs",SearchOption.AllDirectories).Where(p=>!p.Contains("Tests")).OrderBy(p=>p,StringComparer.Ordinal).Select(File.ReadAllText))+string.Join("",Directory.GetFiles("Assets/Aetherlands","*.shader",SearchOption.AllDirectories).OrderBy(p=>p,StringComparer.Ordinal).Select(File.ReadAllText))).ToString();
             if(previous!=null && previous.complete && previous.digest==digest && paths.All(File.Exists) && hasM2Assets){Debug.Log("Coastal crossing is up to date.");return;}
@@ -89,12 +93,16 @@ namespace Aetherlands.Coast.Editor
                 travelerNetPrefab=AssetDatabase.LoadAssetAtPath<NetworkObject>(NetworkPrefabBaker.TravelerPrefabPath);
                 worldRecordNetPrefab=AssetDatabase.LoadAssetAtPath<NetworkObject>(NetworkPrefabBaker.WorldRecordPrefabPath);
             }
+            var itemCatalog=AssetDatabase.LoadAssetAtPath<ItemCatalog>(EconomyCatalogBaker.CatalogAssetPath);
+            if(!itemCatalog)itemCatalog=EconomyCatalogBaker.Bake();
+            var vitalsConfig=AssetDatabase.LoadAssetAtPath<VitalsConfig>(VitalsConfigBaker.ConfigAssetPath);
+            if(!vitalsConfig)vitalsConfig=VitalsConfigBaker.Bake();
             manifest.rigDigest=ComputeRigDigest();
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);SceneManager.SetActiveScene(scene);
             try {
                 foreach(var item in meshes){var obj=new GameObject(item.Key);obj.AddComponent<MeshFilter>().sharedMesh=item.Value;var renderer=obj.AddComponent<MeshRenderer>();renderer.sharedMaterial=materials[item.Key];
                     if(item.Key=="Water")renderer.shadowCastingMode=ShadowCastingMode.Off;}
-                CoastalSceneRig.Install(recipe,sprites,AssetDatabase.LoadAssetAtPath<Sprite>(shadowPath),fishingConfig,sessionConfig,travelerNetPrefab,worldRecordNetPrefab);
+                CoastalSceneRig.Install(recipe,sprites,AssetDatabase.LoadAssetAtPath<Sprite>(shadowPath),fishingConfig,sessionConfig,travelerNetPrefab,worldRecordNetPrefab,itemCatalog,vitalsConfig);
                 if(active.path==ScenePath)EditorSceneManager.CloseScene(active,true);
                 if(!EditorSceneManager.SaveScene(scene,ScenePath))throw new IOException("Could not save "+ScenePath);
                 manifest.complete=true;SaveManifest();

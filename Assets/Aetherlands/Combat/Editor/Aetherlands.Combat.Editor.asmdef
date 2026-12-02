@@ -1,0 +1,10 @@
+{
+  "name": "Aetherlands.Combat.Editor",
+  "rootNamespace": "Aetherlands.Combat.Editor",
+  "references": [
+    "Aetherlands.Combat"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

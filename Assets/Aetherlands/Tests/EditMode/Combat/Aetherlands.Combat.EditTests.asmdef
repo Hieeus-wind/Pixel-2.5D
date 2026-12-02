@@ -1,0 +1,15 @@
+{
+  "name": "Aetherlands.Combat.EditTests",
+  "rootNamespace": "Aetherlands.Combat.Tests",
+  "references": [
+    "Aetherlands.Combat",
+    "Aetherlands.Economy",
+    "Aetherlands.Vitals"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

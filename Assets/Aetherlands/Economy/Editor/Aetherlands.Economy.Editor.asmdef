@@ -1,0 +1,10 @@
+{
+  "name": "Aetherlands.Economy.Editor",
+  "rootNamespace": "Aetherlands.Economy.Editor",
+  "references": [
+    "Aetherlands.Economy"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "Aetherlands.Persistence.EditTests",
+  "rootNamespace": "Aetherlands.Persistence.Tests",
+  "references": [
+    "Aetherlands.Character",
+    "Aetherlands.Persistence"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

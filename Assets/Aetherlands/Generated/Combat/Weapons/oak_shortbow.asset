@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d38e92f5480e2cf4e98d8cca20787369, type: 3}
+  m_Name: oak_shortbow
+  m_EditorClassIdentifier: Aetherlands.Combat::Aetherlands.Combat.WeaponDefinition
+  itemId: oak_shortbow
+  displayName: Oak Shortbow
+  weaponClass: 2
+  baseDamage: 15
+  attacksPerSecond: 1.35
+  rangeMeters: 9
+  arcDegrees: 30
+  projectileSpeed: 16
+  critChance: 0.18
+  critMultiplier: 1.85
+  primaryManaCost: 0
+  fallbackMeleeDamage: 15
+  fallbackMeleeRange: 1.6
+  knockbackForce: 2.4
+  specialId: 3
+  specialDisplayName: Piercing Volley
+  specialManaCost: 20
+  specialCooldownSeconds: 6.5
+  specialDamageMultiplier: 1.35
+  specialRadiusOrRange: 9.5
+  specialCritBonus: 0.05

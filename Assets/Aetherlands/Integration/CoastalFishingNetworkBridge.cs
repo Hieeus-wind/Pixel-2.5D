@@ -1,3 +1,4 @@
+using Aetherlands.Coast;
 using Aetherlands.Fishing;
 using Aetherlands.Networking;
 using UnityEngine;
@@ -6,10 +7,10 @@ using FishingStateEnum = Aetherlands.Fishing.FishingState;
 namespace Aetherlands.Integration
 {
     /// <summary>
-    /// Lightweight runtime bridge connecting FishingController / FishingWorldVisuals
+    /// Lightweight runtime bridge connecting FishingController / FishingWorldVisuals / TravelerHeldItemView
     /// with NetworkedTraveler in Photon Fusion 2 Shared Mode.
     /// Enables local fishing input only when Object.HasStateAuthority and drives
-    /// remote proxy bobber/line/ripple visuals via FishingWorldVisuals.ApplyRemoteState.
+    /// remote proxy bobber/line/ripple/rod-animation visuals via TravelerHeldItemView &amp; FishingWorldVisuals.
     /// </summary>
     public sealed class CoastalFishingNetworkBridge : MonoBehaviour, IFishingStateProvider, IFishingStateReceiver
     {
@@ -19,10 +20,14 @@ namespace Aetherlands.Integration
         [SerializeField] private FishingController fishingController;
         [SerializeField] private FishingWorldVisuals worldVisuals;
 
+        private TravelerHeldItemView _heldItemView;
+        private TravelerView _travelerView;
         private bool _authorityResolved;
         private bool _isLocalAuthority;
         private bool _hasRemoteState;
         private byte _remoteFishingState;
+        private byte _lastAppliedRemoteState = byte.MaxValue;
+        private float _remoteChargeTimer;
         private Vector3 _remoteBobberTarget;
 
         public byte FishingState => fishingController != null
@@ -68,14 +73,31 @@ namespace Aetherlands.Integration
                 ApplyAuthorityConfiguration(hasAuthority);
             }
 
-            if (!_isLocalAuthority && _hasRemoteState && IsActiveWorldVisualState(_remoteFishingState))
+            if (!_isLocalAuthority && _hasRemoteState)
             {
-                ApplyRemoteVisualsNow();
+                if (_remoteFishingState == (byte)FishingStateEnum.ChargingCast)
+                {
+                    _remoteChargeTimer += Time.deltaTime * 1.15f;
+                }
+                else
+                {
+                    _remoteChargeTimer = 0f;
+                }
+
+                if (_remoteFishingState != (byte)FishingStateEnum.Idle || _lastAppliedRemoteState != _remoteFishingState)
+                {
+                    ApplyRemoteVisualsNow();
+                }
             }
         }
 
         public void ApplyRemoteFishingState(byte fishingState, Vector3 bobberTarget)
         {
+            if (fishingState != _remoteFishingState && fishingState == (byte)FishingStateEnum.ChargingCast)
+            {
+                _remoteChargeTimer = 0f;
+            }
+
             _remoteFishingState = fishingState;
             _remoteBobberTarget = bobberTarget;
             _hasRemoteState = true;
@@ -92,6 +114,12 @@ namespace Aetherlands.Integration
         {
             if (!_isLocalAuthority)
             {
+                TravelerHeldItemView heldView = ResolveHeldItemView();
+                if (heldView != null)
+                {
+                    heldView.SetFishingAnimation((int)FishingStateEnum.Idle, 0f, false, false, 0f, Vector3.back);
+                }
+
                 FishingWorldVisuals visuals = ResolveWorldVisuals();
                 if (visuals != null)
                 {
@@ -123,6 +151,20 @@ namespace Aetherlands.Integration
             if (worldVisuals == null)
             {
                 worldVisuals = GetComponentInChildren<FishingWorldVisuals>();
+            }
+
+            if (_heldItemView == null)
+            {
+                _heldItemView = GetComponent<TravelerHeldItemView>();
+            }
+
+            if (_travelerView == null)
+            {
+                _travelerView = GetComponent<TravelerView>();
+                if (_travelerView == null)
+                {
+                    _travelerView = GetComponentInChildren<TravelerView>();
+                }
             }
         }
 
@@ -167,21 +209,86 @@ namespace Aetherlands.Integration
 
         private void ApplyRemoteVisualsNow()
         {
+            _lastAppliedRemoteState = _remoteFishingState;
+
+            FishingStateEnum remoteStateEnum = (FishingStateEnum)_remoteFishingState;
+            Vector3 castDir = Vector3.zero;
+            if (remoteStateEnum == FishingStateEnum.Casting ||
+                remoteStateEnum == FishingStateEnum.WaitingForBite ||
+                remoteStateEnum == FishingStateEnum.HookedMinigame)
+            {
+                castDir = _remoteBobberTarget - transform.position;
+                castDir.y = 0f;
+            }
+
+            if (castDir.sqrMagnitude < 0.001f)
+            {
+                castDir = _travelerView != null
+                    ? TravelerView.WorldDirectionFromFacing(_travelerView.CurrentFacing)
+                    : Vector3.back;
+            }
+
+            float remoteCastPower = _remoteFishingState == (byte)FishingStateEnum.ChargingCast
+                ? Mathf.PingPong(_remoteChargeTimer, 1f)
+                : 0f;
+            bool isHooked = _remoteFishingState == (byte)FishingStateEnum.HookedMinigame;
+            bool remoteReelHeld = isHooked && Mathf.Sin(Time.time * 2.2f) > -0.25f;
+            float remoteTension = isHooked ? (remoteReelHeld ? 0.55f : 0.8f) : 0f;
+
+            TravelerHeldItemView heldView = ResolveHeldItemView();
+            if (heldView != null)
+            {
+                heldView.SetFishingAnimation(
+                    _remoteFishingState,
+                    remoteCastPower,
+                    remoteReelHeld,
+                    false,
+                    remoteTension,
+                    castDir);
+                heldView.SyncPoseImmediate(Time.deltaTime);
+            }
+
             FishingWorldVisuals visuals = ResolveWorldVisuals();
             if (visuals == null)
             {
                 return;
             }
 
-            Vector3 rodTip = fishingController != null
-                ? fishingController.GetRodTipWorldPosition()
-                : transform.position + Vector3.up * 1.05f;
+            Vector3 rodTip;
+            if (heldView != null && heldView.TryGetRodTipWorldPosition(out Vector3 exactTip))
+            {
+                rodTip = exactTip;
+            }
+            else if (fishingController != null)
+            {
+                rodTip = fishingController.GetRodTipWorldPosition();
+            }
+            else
+            {
+                rodTip = transform.position + Vector3.up * 1.05f;
+            }
 
             float waterSurfaceY = fishingController != null && fishingController.config != null
                 ? fishingController.config.waterSurfaceY
                 : DefaultWaterSurfaceY;
 
-            visuals.ApplyRemoteState(_remoteFishingState, rodTip, _remoteBobberTarget, waterSurfaceY);
+            visuals.ApplyRemoteState(_remoteFishingState, rodTip, _remoteBobberTarget, waterSurfaceY, remoteTension);
+        }
+
+        private TravelerHeldItemView ResolveHeldItemView()
+        {
+            if (_heldItemView != null)
+            {
+                return _heldItemView;
+            }
+
+            _heldItemView = GetComponent<TravelerHeldItemView>();
+            if (_heldItemView == null)
+            {
+                _heldItemView = GetComponentInChildren<TravelerHeldItemView>();
+            }
+
+            return _heldItemView;
         }
 
         private FishingWorldVisuals ResolveWorldVisuals()
@@ -199,14 +306,6 @@ namespace Aetherlands.Integration
 
             worldVisuals = GetComponentInChildren<FishingWorldVisuals>();
             return worldVisuals;
-        }
-
-        private static bool IsActiveWorldVisualState(byte rawState)
-        {
-            FishingStateEnum state = (FishingStateEnum)rawState;
-            return state == FishingStateEnum.Casting
-                || state == FishingStateEnum.WaitingForBite
-                || state == FishingStateEnum.HookedMinigame;
         }
     }
 }

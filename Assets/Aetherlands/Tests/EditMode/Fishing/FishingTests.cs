@@ -295,5 +295,74 @@ namespace Aetherlands.Fishing.Tests
             Assert.IsFalse(CoastalWaterSpotDetector.IsOverCoastalLand(4.2f, 0f), "East of bridge deck is open water.");
             Assert.IsFalse(CoastalWaterSpotDetector.IsOverCoastalLand(-4.2f, -2f), "West of bridge deck is open water.");
         }
+
+        [Test]
+        public void FishingController_RodGateAndManaHook_EnforceEquipAndLowManaPrompt()
+        {
+            var go = new UnityEngine.GameObject("TestFishingController");
+            try
+            {
+                var controller = go.AddComponent<FishingController>();
+                controller.enableLocalInput = false;
+                controller.blockTravelerMotorWhileFishing = false;
+
+                // Default: requireEquippedRod is false, so IsEffectiveRodReady stays true even when unequipped.
+                Assert.IsFalse(controller.requireEquippedRod);
+                controller.IsFishingRodEquipped = false;
+                Assert.IsTrue(controller.IsEffectiveRodReady);
+
+                // Enable equipped-rod requirement.
+                controller.requireEquippedRod = true;
+                Assert.IsFalse(controller.IsEffectiveRodReady);
+
+                int manaCalls = 0;
+                bool allowMana = false;
+                controller.TryConsumeCastMana = () =>
+                {
+                    manaCalls++;
+                    return allowMana;
+                };
+
+                // Without rod equipped, cast is blocked before mana check.
+                Assert.IsFalse(controller.TryBeginCastCharge(true));
+                Assert.AreEqual(FishingState.Idle, controller.State);
+                Assert.AreEqual(0, manaCalls, "Mana hook must not be called when Fishing Rod is not equipped.");
+                Assert.IsFalse(controller.IsLowManaPromptActive);
+
+                // With rod equipped but insufficient mana, cast is rejected and low-mana prompt activates.
+                controller.IsFishingRodEquipped = true;
+                Assert.IsTrue(controller.IsEffectiveRodReady);
+                Assert.IsFalse(controller.TryBeginCastCharge(true));
+                Assert.AreEqual(FishingState.Idle, controller.State);
+                Assert.AreEqual(1, manaCalls);
+                Assert.IsTrue(controller.IsLowManaPromptActive);
+
+                // With rod equipped and sufficient mana, cast charge begins and clears low-mana prompt.
+                allowMana = true;
+                Assert.IsTrue(controller.TryBeginCastCharge(true));
+                Assert.AreEqual(FishingState.ChargingCast, controller.State);
+                Assert.AreEqual(2, manaCalls);
+                Assert.IsFalse(controller.IsLowManaPromptActive);
+
+                // Switching away from the rod while charging cancels cleanly back to Idle.
+                controller.IsFishingRodEquipped = false;
+                Assert.IsTrue(controller.CancelChargeIfRodUnequipped());
+                Assert.AreEqual(FishingState.Idle, controller.State);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void FishingOverlayView_BottomAnchors_SitCleanlyAtBottomClearOfTopHotbar()
+        {
+            // Hotbar now sits at Top-Center; bottom fishing overlays stay cleanly spaced in the lower viewport.
+            Assert.GreaterOrEqual(FishingOverlayView.PromptBottomY, 24f);
+            Assert.GreaterOrEqual(FishingOverlayView.CastGaugeBottomY, 32f);
+            Assert.GreaterOrEqual(FishingOverlayView.ToastBottomY, FishingOverlayView.PromptBottomY + 48f);
+            Assert.LessOrEqual(FishingOverlayView.ToastBottomY, 220f);
+        }
     }
 }

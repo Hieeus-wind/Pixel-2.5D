@@ -3,6 +3,7 @@
     "rootNamespace": "Aetherlands.Networking",
     "references": [
         "Aetherlands.Coast",
+        "Aetherlands.Character",
         "Fusion.Unity",
         "Photon.Realtime",
         "Unity.InputSystem"

@@ -1,5 +1,9 @@
+using Aetherlands.Economy;
 using Aetherlands.Fishing;
+using Aetherlands.Integration;
 using Aetherlands.Networking;
+using Aetherlands.UI;
+using Aetherlands.Vitals;
 using Fusion;
 using UnityEditor;
 using UnityEngine;
@@ -30,7 +34,9 @@ namespace Aetherlands.Coast.Editor
             FishingConfig fishingConfig=null,
             CoastalSessionConfig sessionConfig=null,
             NetworkObject travelerNetPrefab=null,
-            NetworkObject worldRecordNetPrefab=null)
+            NetworkObject worldRecordNetPrefab=null,
+            ItemCatalog itemCatalog=null,
+            VitalsConfig vitalsConfig=null)
         {
             var collision=new GameObject("Walkable coast").transform;
             Barrier(collision,"Deck",new Vector3(0,-.16f,-1.7f),new Vector3(3.35f,.32f,13.2f));
@@ -54,10 +60,11 @@ namespace Aetherlands.Coast.Editor
             shade.transform.localPosition=new Vector3(0,.052f,-.19f);shade.transform.localRotation=Quaternion.Euler(90,0,0);shade.transform.localScale=new Vector3(.78f,.64f,1);
             var shadow=shade.AddComponent<SpriteRenderer>();shadow.sprite=footShadow;shadow.sharedMaterial=sprite.sharedMaterial;shadow.sortingOrder=-1;
             var view=avatar.AddComponent<TravelerView>();view.portrait=sprite;view.frames=sprites;
+            avatar.AddComponent<TravelerHeldItemView>();
             var motor=avatar.AddComponent<TravelerMotor>();motor.recipe=recipe;motor.view=view;
             var visualsObj=new GameObject("FishingWorldVisuals");visualsObj.transform.SetParent(avatar.transform,false);
             var visuals=visualsObj.AddComponent<FishingWorldVisuals>();
-            var fishing=avatar.AddComponent<FishingController>();fishing.config=fishingConfig;fishing.travelerMotor=motor;fishing.worldVisuals=visuals;fishing.enableLocalInput=true;fishing.blockTravelerMotorWhileFishing=true;
+            var fishing=avatar.AddComponent<FishingController>();fishing.config=fishingConfig;fishing.travelerMotor=motor;fishing.worldVisuals=visuals;fishing.enableLocalInput=true;fishing.blockTravelerMotorWhileFishing=true;fishing.requireEquippedRod=true;
             var camera=new GameObject("Coastal camera").AddComponent<Camera>();camera.tag="MainCamera";camera.orthographic=true;camera.orthographicSize=recipe.cameraSize;camera.nearClipPlane=.2f;camera.farClipPlane=90;
             var follow=camera.gameObject.AddComponent<CoastalCamera>();follow.target=avatar.transform;follow.offset=angle*(Vector3.back*21)+Vector3.forward*3.5f;
             camera.transform.SetPositionAndRotation(avatar.transform.position+follow.offset,angle);
@@ -67,8 +74,20 @@ namespace Aetherlands.Coast.Editor
             runner.ConfigureSceneReferences(sessionConfig,travelerNetPrefab,worldRecordNetPrefab,avatar,follow);
             var hud=sessionObj.AddComponent<MultiplayerHud>();
             hud.SetSessionRunner(runner);
+            var inventory=sessionObj.AddComponent<PlayerInventory>();
+            inventory.SetCatalog(itemCatalog);
+            var vitals=sessionObj.AddComponent<PlayerVitals>();
+            vitals.SetConfig(vitalsConfig);
+            var gameHud=sessionObj.AddComponent<CoastalGameHudController>();
+            gameHud.Configure(inventory,runner,vitals,true);
+            var economyBridge=sessionObj.AddComponent<CoastalEconomyFishingBridge>();
+            economyBridge.Configure(inventory,runner,vitals,fishing);
             EditorUtility.SetDirty(runner);
             EditorUtility.SetDirty(hud);
+            EditorUtility.SetDirty(inventory);
+            EditorUtility.SetDirty(vitals);
+            EditorUtility.SetDirty(gameHud);
+            EditorUtility.SetDirty(economyBridge);
         }
     }
 }

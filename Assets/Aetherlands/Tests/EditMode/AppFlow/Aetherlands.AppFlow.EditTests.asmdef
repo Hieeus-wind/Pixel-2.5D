@@ -1,0 +1,15 @@
+{
+  "name": "Aetherlands.AppFlow.EditTests",
+  "rootNamespace": "Aetherlands.AppFlow.Tests",
+  "references": [
+    "Aetherlands.AppFlow",
+    "Aetherlands.Character",
+    "Aetherlands.Persistence"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

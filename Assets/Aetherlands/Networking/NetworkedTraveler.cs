@@ -1,9 +1,24 @@
+using System;
+using Aetherlands.Character;
 using Aetherlands.Coast;
 using Fusion;
 using UnityEngine;
 
 namespace Aetherlands.Networking
 {
+    public struct SocialCommand : INetworkStruct
+    {
+        public int Kind;
+        public PlayerRef Target;
+        public NetworkBool Flag;
+        public int OfferId;
+        public NetworkString<_32> OfferedItemId;
+        public int OfferedQty;
+        public NetworkString<_32> RequestedItemId;
+        public int RequestedQty;
+        public NetworkString<_64> Body;
+    }
+
     /// <summary>
     /// Shared Mode networked traveler avatar.
     /// Only State Authority writes Networked properties in FixedUpdateNetwork().
@@ -14,6 +29,7 @@ namespace Aetherlands.Networking
     {
         private const float TeleportSnapDistanceSqr = 16f;
         private const float MovementEpsilonSqr = 0.00001f;
+        private const float DefaultNameplateHeight = 1.45f;
 
         [SerializeField] private CoastalSessionConfig sessionConfig;
         [SerializeField] private TravelerMotor motor;
@@ -25,11 +41,44 @@ namespace Aetherlands.Networking
         [Networked] public NetworkBool NetworkIsMoving { get; set; }
         [Networked] public byte NetworkFishingState { get; set; }
         [Networked] public Vector3 NetworkBobberTarget { get; set; }
+        [Networked] public NetworkString<_32> DisplayName { get; set; }
+        [Networked] public int NetworkLevel { get; set; }
+        [Networked] public NetworkString<_32> NetworkHeldItemId { get; set; }
+        [Networked] public CharacterAppearanceNet NetworkAppearance { get; set; }
+
+        public static event Action<NetworkedTraveler, string> OnAnyHeldItemChanged;
+        public static CharacterAppearanceData LocalPreferredAppearance = CharacterAppearanceData.CreateDefaultTraveler();
+
+        [Networked] public SocialCommand Request { get; private set; }
+        [Networked] public int RequestSequence { get; private set; }
+        public void Submit(SocialCommand command)
+        {
+            if (!HasStateAuthority) return;
+            Request = command;
+            RequestSequence++;
+        }
 
         private IFishingStateProvider _fishingProvider;
         private IFishingStateReceiver _fishingReceiver;
         private CoastalCamera _boundCamera;
         private Transform _previousCameraTarget;
+        private Camera _cachedMainCamera;
+
+        private Transform _nameplateRoot;
+        private TextMesh _nameplateText;
+        private TextMesh _nameplateShadow;
+        private NetworkString<_32> _lastRenderedName;
+        private int _lastRenderedLevel = -1;
+        private bool _lastRenderedIsMaster;
+        private bool _nameplateInitialized;
+        private bool _subscribedToProfile;
+        private int _localLevel = 1;
+        private string _localHeldItemId = string.Empty;
+        private NetworkString<_32> _lastRenderedHeldItemId;
+        private string _lastRenderedHeldItemIdString = string.Empty;
+        private bool _heldItemInitialized;
+        private ulong _lastRenderedAppearanceHash;
+        private bool _appearanceInitialized;
 
         private Vector3 _lastAuthorityPosition;
         private byte _lastAuthorityFacing;
@@ -38,6 +87,79 @@ namespace Aetherlands.Networking
         private bool _interactionEnabled = true;
 
         public bool IsLocalTraveler => Object != null && Object.IsValid && Object.HasStateAuthority;
+        public string CurrentHeldItemId => _lastRenderedHeldItemIdString;
+
+        public void SetAppearance(CharacterAppearanceData appearance)
+        {
+            var sanitized = appearance.Sanitized();
+            LocalPreferredAppearance = sanitized;
+            if (Object != null && Object.IsValid && Object.HasStateAuthority)
+            {
+                NetworkAppearance = CharacterAppearanceNet.FromData(sanitized);
+                RefreshAppearance(force: true);
+            }
+        }
+
+        private void RefreshAppearance(bool force)
+        {
+            if (view == null || Object == null || !Object.IsValid)
+            {
+                return;
+            }
+
+            CharacterAppearanceNet net = NetworkAppearance;
+            if (net.IsInitialized == 0)
+            {
+                return;
+            }
+
+            ulong hash = net.ComputeStableHash();
+            if (!force && _appearanceInitialized && hash == _lastRenderedAppearanceHash)
+            {
+                return;
+            }
+
+            _lastRenderedAppearanceHash = hash;
+            _appearanceInitialized = true;
+            view.ApplyAppearance(net.ToData());
+        }
+
+        public void SetDisplayName(string rawName)
+        {
+            if (Object == null || !Object.IsValid || !Object.HasStateAuthority)
+            {
+                return;
+            }
+
+            string sanitized = CoastalPlayerProfile.SanitizeDisplayName(rawName, CoastalPlayerProfile.LocalDisplayName);
+            DisplayName = sanitized;
+        }
+
+        public void SetLocalLevel(int level)
+        {
+            int clamped = Mathf.Max(1, level);
+            _localLevel = clamped;
+
+            if (Object == null || !Object.IsValid || !Object.HasStateAuthority)
+            {
+                return;
+            }
+
+            NetworkLevel = clamped;
+        }
+
+        public void SetLocalHeldItem(string itemId)
+        {
+            string normalized = string.IsNullOrEmpty(itemId) ? string.Empty : itemId;
+            _localHeldItemId = normalized;
+
+            if (Object == null || !Object.IsValid || !Object.HasStateAuthority)
+            {
+                return;
+            }
+
+            NetworkHeldItemId = normalized;
+        }
 
         public void SetFishingBridge(IFishingStateProvider provider, IFishingStateReceiver receiver = null)
         {
@@ -82,10 +204,19 @@ namespace Aetherlands.Networking
             {
                 ConfigureAsRemoteProxy();
             }
+
+            EnsureNameplate();
+            RefreshNameplate(force: true);
+            RefreshHeldItem(force: true);
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
+            UnsubscribeProfileEvents();
+            _heldItemInitialized = false;
+            _lastRenderedHeldItemId = default;
+            _lastRenderedHeldItemIdString = string.Empty;
+
             if (_boundCamera != null && _boundCamera.target == transform && _previousCameraTarget != null)
             {
                 _boundCamera.target = _previousCameraTarget;
@@ -93,6 +224,12 @@ namespace Aetherlands.Networking
 
             _boundCamera = null;
             _previousCameraTarget = null;
+            _cachedMainCamera = null;
+        }
+
+        private void OnDestroy()
+        {
+            UnsubscribeProfileEvents();
         }
 
         public override void FixedUpdateNetwork()
@@ -127,7 +264,17 @@ namespace Aetherlands.Networking
 
         public override void Render()
         {
-            if (Object == null || !Object.IsValid || Object.HasStateAuthority)
+            if (Object == null || !Object.IsValid)
+            {
+                return;
+            }
+
+            RefreshNameplate(force: false);
+            RefreshHeldItem(force: false);
+            RefreshAppearance(force: false);
+            UpdateNameplateBillboard();
+
+            if (Object.HasStateAuthority)
             {
                 return;
             }
@@ -221,6 +368,17 @@ namespace Aetherlands.Networking
             NetworkPosition = _lastAuthorityPosition;
             NetworkFacing = 0;
             NetworkIsMoving = false;
+            DisplayName = CoastalPlayerProfile.LocalDisplayName;
+            NetworkLevel = Mathf.Max(1, _localLevel);
+            NetworkHeldItemId = _localHeldItemId;
+            NetworkAppearance = CharacterAppearanceNet.FromData(LocalPreferredAppearance);
+            RefreshAppearance(force: true);
+
+            if (!_subscribedToProfile)
+            {
+                CoastalPlayerProfile.OnLocalDisplayNameChanged += HandleLocalDisplayNameChanged;
+                _subscribedToProfile = true;
+            }
 
             if (_fishingProvider != null)
             {
@@ -245,6 +403,159 @@ namespace Aetherlands.Networking
             if (view != null)
             {
                 view.Animate(DecodeFacingIntent(NetworkFacing), 0f);
+            }
+        }
+
+        private void HandleLocalDisplayNameChanged(string sanitizedName)
+        {
+            if (Object != null && Object.IsValid && Object.HasStateAuthority)
+            {
+                DisplayName = sanitizedName;
+            }
+        }
+
+        private void UnsubscribeProfileEvents()
+        {
+            if (_subscribedToProfile)
+            {
+                CoastalPlayerProfile.OnLocalDisplayNameChanged -= HandleLocalDisplayNameChanged;
+                _subscribedToProfile = false;
+            }
+        }
+
+        private void EnsureNameplate()
+        {
+            if (_nameplateRoot != null)
+            {
+                return;
+            }
+
+            float height = ComputeNameplateHeight();
+            GameObject rootGo = new GameObject("Nameplate");
+            rootGo.transform.SetParent(transform, false);
+            rootGo.transform.localPosition = new Vector3(0f, height, 0f);
+            _nameplateRoot = rootGo.transform;
+
+            GameObject shadowGo = new GameObject("Shadow");
+            shadowGo.transform.SetParent(_nameplateRoot, false);
+            shadowGo.transform.localPosition = new Vector3(0.02f, -0.02f, 0.01f);
+            _nameplateShadow = ConfigureNameplateTextMesh(shadowGo, new Color(0.06f, 0.08f, 0.12f, 0.9f), 99);
+
+            GameObject labelGo = new GameObject("Label");
+            labelGo.transform.SetParent(_nameplateRoot, false);
+            labelGo.transform.localPosition = Vector3.zero;
+            _nameplateText = ConfigureNameplateTextMesh(labelGo, new Color(0.98f, 0.95f, 0.86f, 1f), 100);
+        }
+
+        private static TextMesh ConfigureNameplateTextMesh(GameObject go, Color color, int sortingOrder)
+        {
+            TextMesh mesh = go.AddComponent<TextMesh>();
+            mesh.anchor = TextAnchor.LowerCenter;
+            mesh.alignment = TextAlignment.Center;
+            mesh.characterSize = 0.055f;
+            mesh.fontSize = 36;
+            mesh.fontStyle = FontStyle.Bold;
+            mesh.richText = false;
+            mesh.color = color;
+
+            MeshRenderer renderer = go.GetComponent<MeshRenderer>();
+            if (renderer != null)
+            {
+                renderer.sortingOrder = sortingOrder;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+
+            return mesh;
+        }
+
+        private float ComputeNameplateHeight()
+        {
+            if (view != null && view.portrait != null && view.portrait.sprite != null)
+            {
+                float spriteTop = view.portrait.transform.localPosition.y + view.portrait.sprite.bounds.max.y * view.portrait.transform.localScale.y;
+                if (spriteTop > 0.4f)
+                {
+                    return spriteTop + 0.16f;
+                }
+            }
+
+            return DefaultNameplateHeight;
+        }
+
+        private void RefreshNameplate(bool force)
+        {
+            if (_nameplateText == null || Object == null || !Object.IsValid)
+            {
+                return;
+            }
+
+            NetworkString<_32> currentName = DisplayName;
+            int currentLevel = Mathf.Max(1, NetworkLevel);
+            bool isMaster = Runner != null && Runner.IsRunning && Object.StateAuthority == Runner.GetMasterClient();
+
+            if (!force && _nameplateInitialized && currentName.Equals(_lastRenderedName) && currentLevel == _lastRenderedLevel && isMaster == _lastRenderedIsMaster)
+            {
+                return;
+            }
+
+            _lastRenderedName = currentName;
+            _lastRenderedLevel = currentLevel;
+            _lastRenderedIsMaster = isMaster;
+            _nameplateInitialized = true;
+
+            string nameText = currentName.ToString();
+            if (string.IsNullOrWhiteSpace(nameText))
+            {
+                nameText = Object.StateAuthority.IsNone ? CoastalPlayerProfile.DefaultNamePrefix : $"P{Object.StateAuthority.PlayerId}";
+            }
+
+            string formatted = isMaster ? $"Lv.{currentLevel} {nameText} [Host]" : $"Lv.{currentLevel} {nameText}";
+            _nameplateText.text = formatted;
+            _nameplateText.color = isMaster
+                ? new Color(1f, 0.88f, 0.48f, 1f)
+                : new Color(0.98f, 0.95f, 0.86f, 1f);
+
+            if (_nameplateShadow != null)
+            {
+                _nameplateShadow.text = formatted;
+            }
+        }
+
+        private void RefreshHeldItem(bool force)
+        {
+            if (Object == null || !Object.IsValid)
+            {
+                return;
+            }
+
+            NetworkString<_32> current = NetworkHeldItemId;
+            if (!force && _heldItemInitialized && current.Equals(_lastRenderedHeldItemId))
+            {
+                return;
+            }
+
+            _lastRenderedHeldItemId = current;
+            _heldItemInitialized = true;
+            _lastRenderedHeldItemIdString = current.ToString();
+            OnAnyHeldItemChanged?.Invoke(this, _lastRenderedHeldItemIdString);
+        }
+
+        private void UpdateNameplateBillboard()
+        {
+            if (_nameplateRoot == null)
+            {
+                return;
+            }
+
+            if (_cachedMainCamera == null)
+            {
+                _cachedMainCamera = Camera.main;
+            }
+
+            if (_cachedMainCamera != null)
+            {
+                _nameplateRoot.rotation = _cachedMainCamera.transform.rotation;
             }
         }
     }
