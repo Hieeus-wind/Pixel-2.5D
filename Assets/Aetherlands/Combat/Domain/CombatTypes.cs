@@ -54,7 +54,11 @@ namespace Aetherlands.Combat
         ManaDiamonds = 9,
         DodgeAfterimage = 10,
         RevivePillar = 11,
-        TelegraphRing = 12
+        TelegraphRing = 12,
+        BossShockwave = 13,
+        DustPuff = 14,
+        DeathSoulWisp = 15,
+        ReviveRuneRing = 16
     }
 
     public static class CombatItemIds

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Aetherlands.Coast;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -66,6 +67,7 @@ namespace Aetherlands.Fishing
 
         // Cast power gauge.
         GameObject castPanel;
+        Text castTitleText;
         Image castFillImage;
 
         // Vertical reel minigame panel.
@@ -79,6 +81,7 @@ namespace Aetherlands.Fishing
         RectTransform progressFillRect;
         Image progressFillImage;
         GameObject perfectTagObj;
+        Text perfectLabelText;
 
         // Caught / escaped toast.
         GameObject toastPanel;
@@ -90,11 +93,17 @@ namespace Aetherlands.Fishing
         // Idle cast prompt.
         GameObject promptPanel;
         Text promptLabel;
+        string lastRawPromptMessage;
         string lastPromptText;
         Color lastPromptColor;
 
         bool initialized;
+        bool languageEventBound;
         string activeFishSpriteId;
+        int lastToastKind; // 0 = none, 1 = caught, 2 = escaped
+        CaughtFishResult lastCaughtResult;
+        FishSpec lastEscapedSpecies;
+        int lastToastTotalCount;
 
         public void EnsureInitialized()
         {
@@ -127,6 +136,12 @@ namespace Aetherlands.Fishing
             BuildMinigamePanel(canvasGo.transform, silverPanelSprite, slatePillSprite, waterColumnSprite, catchBarSprite, solidWhite);
             BuildToastPanel(canvasGo.transform, silverPanelSprite, slatePillSprite);
 
+            if (!languageEventBound)
+            {
+                GameLocalization.OnLanguageChanged += HandleLanguageChanged;
+                languageEventBound = true;
+            }
+
             HideAll();
         }
 
@@ -139,9 +154,11 @@ namespace Aetherlands.Fishing
             rect.anchoredPosition = new Vector2(0f, PromptBottomY);
             rect.sizeDelta = new Vector2(320f, 36f);
 
-            promptLabel = CreateText("PromptLabel", promptPanel.transform, DefaultCastPrompt, 14, SelectIceWhite, TextAnchor.MiddleCenter, FontStyle.Bold, true);
+            string initialPrompt = LocalizePrompt(DefaultCastPrompt);
+            promptLabel = CreateText("PromptLabel", promptPanel.transform, initialPrompt, 14, SelectIceWhite, TextAnchor.MiddleCenter, FontStyle.Bold, true);
             Stretch(promptLabel.rectTransform, 12f, 4f, 12f, 4f);
-            lastPromptText = DefaultCastPrompt;
+            lastRawPromptMessage = DefaultCastPrompt;
+            lastPromptText = initialPrompt;
             lastPromptColor = SelectIceWhite;
         }
 
@@ -154,12 +171,12 @@ namespace Aetherlands.Fishing
             rect.anchoredPosition = new Vector2(0f, CastGaugeBottomY);
             rect.sizeDelta = new Vector2(268f, 52f);
 
-            var label = CreateText("CastTitle", castPanel.transform, "CAST POWER", 12, GoldGlow, TextAnchor.UpperCenter, FontStyle.Bold, true);
-            label.rectTransform.anchorMin = new Vector2(0f, 1f);
-            label.rectTransform.anchorMax = new Vector2(1f, 1f);
-            label.rectTransform.pivot = new Vector2(0.5f, 1f);
-            label.rectTransform.anchoredPosition = new Vector2(0f, -8f);
-            label.rectTransform.sizeDelta = new Vector2(0f, 18f);
+            castTitleText = CreateText("CastTitle", castPanel.transform, GameLocalization.T("CAST POWER", "LỰC NÉM CẦN"), 12, GoldGlow, TextAnchor.UpperCenter, FontStyle.Bold, true);
+            castTitleText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            castTitleText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            castTitleText.rectTransform.pivot = new Vector2(0.5f, 1f);
+            castTitleText.rectTransform.anchoredPosition = new Vector2(0f, -8f);
+            castTitleText.rectTransform.sizeDelta = new Vector2(0f, 18f);
 
             var trackGo = CreateImageObject("CastTrack", castPanel.transform, solidWhite, Image.Type.Simple, out var trackRect);
             trackGo.GetComponent<Image>().color = InkOutline;
@@ -230,15 +247,15 @@ namespace Aetherlands.Fishing
             progressFillRect.anchoredPosition = new Vector2(0f, 2f);
             progressFillRect.sizeDelta = new Vector2(-4f, 60f);
 
-            // Small "PERFECT" badge above the bar.
+            // Small "PERFECT!" badge above the bar.
             perfectTagObj = CreateImageObject("PerfectBadge", minigamePanel.transform, badgeSprite, Image.Type.Sliced, out var perfRect);
             perfRect.anchorMin = new Vector2(0.5f, 1f);
             perfRect.anchorMax = new Vector2(0.5f, 1f);
             perfRect.pivot = new Vector2(0.5f, 0f);
             perfRect.anchoredPosition = new Vector2(0f, 6f);
             perfRect.sizeDelta = new Vector2(96f, 24f);
-            var perfText = CreateText("PerfectLabel", perfectTagObj.transform, "PERFECT", 11, GoldGlow, TextAnchor.MiddleCenter, FontStyle.Bold, true);
-            Stretch(perfText.rectTransform, 4f, 2f, 4f, 2f);
+            perfectLabelText = CreateText("PerfectLabel", perfectTagObj.transform, GameLocalization.T("PERFECT!", "HOÀN HẢO!"), 11, GoldGlow, TextAnchor.MiddleCenter, FontStyle.Bold, true);
+            Stretch(perfectLabelText.rectTransform, 4f, 2f, 4f, 2f);
         }
 
         void BuildToastPanel(Transform parent, Sprite frameSprite, Sprite iconSlotSprite)
@@ -314,7 +331,8 @@ namespace Aetherlands.Fishing
 
             if (!showPrompt || promptLabel == null) return;
 
-            string resolved = string.IsNullOrEmpty(message) ? DefaultCastPrompt : message;
+            lastRawPromptMessage = string.IsNullOrEmpty(message) ? DefaultCastPrompt : message;
+            string resolved = LocalizePrompt(lastRawPromptMessage);
             if (!string.Equals(lastPromptText, resolved, System.StringComparison.Ordinal))
             {
                 lastPromptText = resolved;
@@ -392,33 +410,122 @@ namespace Aetherlands.Fishing
         public void ShowCaughtToast(CaughtFishResult result, FishSpeciesDefinition speciesDef, int totalCatchCount)
         {
             EnsureInitialized();
+            lastToastKind = 1;
+            lastCaughtResult = result;
+            lastToastTotalCount = totalCatchCount;
+
             toastPanel.SetActive(true);
             toastFishIcon.enabled = true;
             toastFishIcon.sprite = GetOrCreateFishSprite(speciesDef);
 
-            toastTitleText.text = result.IsPerfect
-                ? string.Concat("PERFECT! ", result.Species.DisplayName)
-                : string.Concat("Caught ", result.Species.DisplayName, "!");
-            toastDetailsText.text = string.Format("{0:0.0} cm  |  {1}", result.SizeCm, result.Species.Rarity);
-            toastCountText.text = string.Format("Total Caught: {0}", totalCatchCount);
+            ApplyCaughtToastText(result, totalCatchCount);
         }
 
         public void ShowEscapedToast(FishSpec species, int totalCatchCount)
         {
             EnsureInitialized();
+            lastToastKind = 2;
+            lastEscapedSpecies = species;
+            lastToastTotalCount = totalCatchCount;
+
             toastPanel.SetActive(true);
             toastFishIcon.enabled = false;
-            toastTitleText.text = "The fish got away!";
-            toastDetailsText.text = string.Concat(species.DisplayName, " slipped the hook.");
-            toastCountText.text = string.Format("Total Caught: {0}", totalCatchCount);
+            ApplyEscapedToastText(species, totalCatchCount);
         }
 
         public void HideToast()
         {
             if (!initialized) return;
+            lastToastKind = 0;
             if (toastPanel.activeSelf)
             {
                 toastPanel.SetActive(false);
+            }
+        }
+
+        void HandleLanguageChanged(GameLanguage _)
+        {
+            if (!initialized) return;
+            if (castTitleText != null)
+            {
+                castTitleText.text = GameLocalization.T("CAST POWER", "LỰC NÉM CẦN");
+            }
+            if (perfectLabelText != null)
+            {
+                perfectLabelText.text = GameLocalization.T("PERFECT!", "HOÀN HẢO!");
+            }
+            if (promptLabel != null)
+            {
+                string resolved = LocalizePrompt(lastRawPromptMessage);
+                lastPromptText = resolved;
+                promptLabel.text = resolved;
+            }
+            if (toastPanel != null && toastPanel.activeSelf)
+            {
+                if (lastToastKind == 1)
+                {
+                    ApplyCaughtToastText(lastCaughtResult, lastToastTotalCount);
+                }
+                else if (lastToastKind == 2)
+                {
+                    ApplyEscapedToastText(lastEscapedSpecies, lastToastTotalCount);
+                }
+            }
+        }
+
+        void ApplyCaughtToastText(CaughtFishResult result, int totalCatchCount)
+        {
+            string fishName = GameLocalization.GetItemName(result.Species.Id, result.Species.DisplayName);
+            toastTitleText.text = result.IsPerfect
+                ? GameLocalization.TF("PERFECT! {0}", "HOÀN HẢO! {0}", fishName)
+                : GameLocalization.TF("CAUGHT! {0}", "CÂU ĐƯỢC! {0}", fishName);
+            toastDetailsText.text = string.Format("{0:0.0} cm  |  {1}", result.SizeCm, LocalizeRarity(result.Species.Rarity));
+            toastCountText.text = GameLocalization.TF("Total Caught: {0}", "Tổng số đã câu: {0}", totalCatchCount);
+        }
+
+        void ApplyEscapedToastText(FishSpec species, int totalCatchCount)
+        {
+            string fishName = GameLocalization.GetItemName(species.Id, species.DisplayName);
+            toastTitleText.text = GameLocalization.T("ESCAPED!", "CÁ SỔNG!");
+            toastDetailsText.text = GameLocalization.TF("{0} slipped the hook.", "{0} đã tuột khỏi lưỡi câu.", fishName);
+            toastCountText.text = GameLocalization.TF("Total Caught: {0}", "Tổng số đã câu: {0}", totalCatchCount);
+        }
+
+        static string LocalizePrompt(string rawMessage)
+        {
+            if (string.IsNullOrEmpty(rawMessage) || string.Equals(rawMessage, DefaultCastPrompt, StringComparison.Ordinal))
+            {
+                return GameLocalization.T(DefaultCastPrompt, "Giữ [Space / E / Chuột] để ném cần");
+            }
+            if (string.Equals(rawMessage, EquipRodPrompt, StringComparison.Ordinal))
+            {
+                return GameLocalization.T(EquipRodPrompt, "Chọn Cần Câu [1] để câu cá");
+            }
+            if (string.Equals(rawMessage, LowManaPrompt, StringComparison.Ordinal))
+            {
+                return GameLocalization.T(LowManaPrompt, "Không đủ Mana!");
+            }
+            if (string.Equals(rawMessage, "BITE!", StringComparison.OrdinalIgnoreCase))
+            {
+                return GameLocalization.T("BITE!", "CÁ CẮN!");
+            }
+            return rawMessage;
+        }
+
+        static string LocalizeRarity(FishRarity rarity)
+        {
+            switch (rarity)
+            {
+                case FishRarity.Common:
+                    return GameLocalization.T("Common", "Thường");
+                case FishRarity.Uncommon:
+                    return GameLocalization.T("Uncommon", "Khá hiếm");
+                case FishRarity.Rare:
+                    return GameLocalization.T("Rare", "Hiếm");
+                case FishRarity.Epic:
+                    return GameLocalization.T("Epic", "Sử thi");
+                default:
+                    return rarity.ToString();
             }
         }
 
@@ -600,6 +707,11 @@ namespace Aetherlands.Fishing
 
         void OnDestroy()
         {
+            if (languageEventBound)
+            {
+                GameLocalization.OnLanguageChanged -= HandleLanguageChanged;
+                languageEventBound = false;
+            }
             fishSpriteCache.Clear();
             for (int i = 0; i < ownedResources.Count; i++)
             {

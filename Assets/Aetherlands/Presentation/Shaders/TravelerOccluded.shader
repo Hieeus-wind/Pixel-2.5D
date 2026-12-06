@@ -41,6 +41,8 @@ Shader "Aetherlands/TravelerSprite"
                 half _AlphaCutoff;
             CBUFFER_END
 
+            half4 _AetherSpriteLightTint;
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
@@ -68,7 +70,10 @@ Shader "Aetherlands/TravelerSprite"
             {
                 half4 texColor = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv) * input.color;
                 clip(texColor.a - _AlphaCutoff);
-                return half4(texColor.rgb, 1.0h);
+                half3 spriteTint = dot(_AetherSpriteLightTint.rgb, half3(1.0h, 1.0h, 1.0h)) < 0.01h
+                    ? half3(1.0h, 1.0h, 1.0h)
+                    : _AetherSpriteLightTint.rgb;
+                return half4(texColor.rgb * spriteTint, 1.0h);
             }
             ENDHLSL
         }

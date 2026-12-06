@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Aetherlands.Coast;
 using Aetherlands.Economy;
 using UnityEngine;
 
@@ -116,12 +117,14 @@ namespace Aetherlands.UI
         readonly CoastalUiSpriteBank sprites;
         readonly Font font;
         readonly GameObject rootObj;
+        readonly UnityEngine.UI.Text titleText;
         readonly UnityEngine.UI.Text goldText;
         readonly UnityEngine.UI.Image buyTabImage;
         readonly UnityEngine.UI.Text buyTabLabel;
         readonly UnityEngine.UI.Image sellTabImage;
         readonly UnityEngine.UI.Text sellTabLabel;
         readonly UnityEngine.UI.Button sellAllFishBtn;
+        readonly UnityEngine.UI.Text sellAllFishLabel;
         readonly RectTransform listContent;
         readonly UnityEngine.UI.Text emptyStateText;
         readonly UnityEngine.UI.Text toastText;
@@ -166,8 +169,8 @@ namespace Aetherlands.UI
             headerRect.anchoredPosition = new Vector2(0f, -10f);
             headerRect.sizeDelta = new Vector2(-20f, 44f);
 
-            var title = CoastalUiFactory.CreateText("Title", header.transform, font, "COASTAL MARKET", 20, CoastalUiPixelArt.SelectIceWhite, TextAnchor.MiddleLeft, FontStyle.Bold, false, true);
-            CoastalUiFactory.Stretch(title.rectTransform, 16f, 4f, 220f, 4f);
+            titleText = CoastalUiFactory.CreateText("Title", header.transform, font, GameLocalization.T("COASTAL MARKET", "CHỢ VEN BIỂN"), 20, CoastalUiPixelArt.SelectIceWhite, TextAnchor.MiddleLeft, FontStyle.Bold, false, true);
+            CoastalUiFactory.Stretch(titleText.rectTransform, 16f, 4f, 220f, 4f);
 
             var coinGo = CoastalUiFactory.CreatePanel("Coin", header.transform, sprites.DollarCoinIcon, UnityEngine.UI.Image.Type.Simple, false, out var coinRect);
             coinGo.GetComponent<UnityEngine.UI.Image>().preserveAspect = true;
@@ -192,7 +195,7 @@ namespace Aetherlands.UI
             closeRect.sizeDelta = new Vector2(28f, 28f);
 
             // Tabs + prominent Sell All Fish button.
-            var buyBtn = CoastalUiFactory.CreateButton("BuyTab", window.transform, sprites.TabActiveButton, font, "BUY SUPPLIES", 13, CoastalUiPixelArt.InkOutline, () => SwitchTab(true), out var buyRect, out buyTabLabel);
+            var buyBtn = CoastalUiFactory.CreateButton("BuyTab", window.transform, sprites.TabActiveButton, font, GameLocalization.T("BUY SUPPLIES", "MUA VẬT PHẨM"), 13, CoastalUiPixelArt.InkOutline, () => SwitchTab(true), out var buyRect, out buyTabLabel);
             buyTabImage = buyBtn.GetComponent<UnityEngine.UI.Image>();
             buyRect.anchorMin = new Vector2(0f, 1f);
             buyRect.anchorMax = new Vector2(0f, 1f);
@@ -200,7 +203,7 @@ namespace Aetherlands.UI
             buyRect.anchoredPosition = new Vector2(18f, -62f);
             buyRect.sizeDelta = new Vector2(150f, 34f);
 
-            var sellBtn = CoastalUiFactory.CreateButton("SellTab", window.transform, sprites.TabInactiveButton, font, "SELL GOODS", 13, CoastalUiPixelArt.SelectIceWhite, () => SwitchTab(false), out var sellRect, out sellTabLabel);
+            var sellBtn = CoastalUiFactory.CreateButton("SellTab", window.transform, sprites.TabInactiveButton, font, GameLocalization.T("SELL GOODS", "BÁN ĐỒ"), 13, CoastalUiPixelArt.SelectIceWhite, () => SwitchTab(false), out var sellRect, out sellTabLabel);
             sellTabImage = sellBtn.GetComponent<UnityEngine.UI.Image>();
             sellRect.anchorMin = new Vector2(0f, 1f);
             sellRect.anchorMax = new Vector2(0f, 1f);
@@ -208,7 +211,7 @@ namespace Aetherlands.UI
             sellRect.anchoredPosition = new Vector2(176f, -62f);
             sellRect.sizeDelta = new Vector2(150f, 34f);
 
-            sellAllFishBtn = CoastalUiFactory.CreateButton("SellAllFishBtn", window.transform, sprites.GoldButton, font, "SELL ALL FISH", 13, CoastalUiPixelArt.InkOutline, HandleSellAllFish, out var sellAllRect, out _);
+            sellAllFishBtn = CoastalUiFactory.CreateButton("SellAllFishBtn", window.transform, sprites.GoldButton, font, GameLocalization.T("SELL ALL FISH", "BÁN HẾT CÁ"), 13, CoastalUiPixelArt.InkOutline, HandleSellAllFish, out var sellAllRect, out sellAllFishLabel);
             sellAllRect.anchorMin = new Vector2(1f, 1f);
             sellAllRect.anchorMax = new Vector2(1f, 1f);
             sellAllRect.pivot = new Vector2(1f, 1f);
@@ -222,7 +225,7 @@ namespace Aetherlands.UI
             scrollRect.offsetMin = new Vector2(18f, 52f);
             scrollRect.offsetMax = new Vector2(-18f, -104f);
 
-            emptyStateText = CoastalUiFactory.CreateText("EmptyState", scrollRect.transform, font, "No sellable items in your pack.\nCast a line near the coast to catch fish!", 15, CoastalUiPixelArt.Parchment, TextAnchor.MiddleCenter, FontStyle.Italic, true);
+            emptyStateText = CoastalUiFactory.CreateText("EmptyState", scrollRect.transform, font, GameLocalization.T("No sellable items in your pack.\nCast a line near the coast to catch fish!", "Không có vật phẩm nào để bán trong túi.\nHãy thả câu ven biển để bắt cá!"), 15, CoastalUiPixelArt.Parchment, TextAnchor.MiddleCenter, FontStyle.Italic, true);
             CoastalUiFactory.Stretch(emptyStateText.rectTransform, 20f, 20f, 20f, 20f);
             emptyStateText.gameObject.SetActive(false);
 
@@ -234,7 +237,7 @@ namespace Aetherlands.UI
             toastRect.anchoredPosition = new Vector2(0f, 12f);
             toastRect.sizeDelta = new Vector2(-36f, 32f);
 
-            toastText = CoastalUiFactory.CreateText("ToastText", toastBg.transform, font, "Welcome to the Aetherlands Coastal Market.", 13, CoastalUiPixelArt.MintFoam, TextAnchor.MiddleLeft, FontStyle.Normal, true);
+            toastText = CoastalUiFactory.CreateText("ToastText", toastBg.transform, font, GameLocalization.T("Welcome to the Aetherlands Coastal Market.", "Chào mừng đến Chợ Ven Biển Aetherlands."), 13, CoastalUiPixelArt.MintFoam, TextAnchor.MiddleLeft, FontStyle.Normal, true);
             CoastalUiFactory.Stretch(toastText.rectTransform, 14f, 4f, 14f, 4f);
 
             rootObj.SetActive(false);
@@ -249,10 +252,25 @@ namespace Aetherlands.UI
             }
             if (open)
             {
-                toastText.text = "All prices are set by the Coastal Harbor Charter.";
+                toastText.text = GameLocalization.T("All prices are set by the Coastal Harbor Charter.", "Mọi mức giá theo niêm yết của Chợ Ven Biển.");
                 toastText.color = CoastalUiPixelArt.MintFoam;
                 Refresh(inventory);
             }
+        }
+
+        public void RefreshLocalization(PlayerInventory inventory)
+        {
+            if (titleText != null) titleText.text = GameLocalization.T("COASTAL MARKET", "CHỢ VEN BIỂN");
+            if (buyTabLabel != null) buyTabLabel.text = GameLocalization.T("BUY SUPPLIES", "MUA VẬT PHẨM");
+            if (sellTabLabel != null) sellTabLabel.text = GameLocalization.T("SELL GOODS", "BÁN ĐỒ");
+            if (sellAllFishLabel != null) sellAllFishLabel.text = GameLocalization.T("SELL ALL FISH", "BÁN HẾT CÁ");
+            if (emptyStateText != null) emptyStateText.text = GameLocalization.T("No sellable items in your pack.\nCast a line near the coast to catch fish!", "Không có vật phẩm nào để bán trong túi.\nHãy thả câu ven biển để bắt cá!");
+            if (toastText != null)
+            {
+                toastText.text = GameLocalization.T("All prices are set by the Coastal Harbor Charter.", "Mọi mức giá theo niêm yết của Chợ Ven Biển.");
+                toastText.color = CoastalUiPixelArt.MintFoam;
+            }
+            Refresh(inventory);
         }
 
         void SwitchTab(bool buy)
@@ -309,11 +327,11 @@ namespace Aetherlands.UI
                         row.ItemId = spec.Id;
                         row.IsBuyMode = true;
                         row.Icon.sprite = sprites.GetItemIcon(spec.Id);
-                        row.NameText.text = spec.DisplayName;
-                        row.SubText.text = string.Concat(spec.Description, "  (Owned: ", owned.ToString(), ")");
+                        row.NameText.text = GameLocalization.GetItemName(spec.Id, spec.DisplayName);
+                        row.SubText.text = GameLocalization.TF("{0}  (Owned: {1})", "{0}  (Đang có: {1})", spec.Description, owned);
                         row.PriceText.text = string.Concat(spec.BuyPrice.ToString(), "g");
                         row.ActionBtn.GetComponent<UnityEngine.UI.Image>().sprite = sprites.TealButton;
-                        row.ActionBtnLabel.text = "Buy x1";
+                        row.ActionBtnLabel.text = GameLocalization.T("Buy x1", "Mua x1");
                         row.ActionBtnLabel.color = CoastalUiPixelArt.Cream;
                         row.ActionBtn.interactable = model.Gold >= spec.BuyPrice && model.CanAddItem(spec.Id, 1, spec.MaxStack);
                     }
@@ -335,11 +353,11 @@ namespace Aetherlands.UI
                     row.ItemId = spec.Id;
                     row.IsBuyMode = false;
                     row.Icon.sprite = sprites.GetItemIcon(spec.Id);
-                    row.NameText.text = string.Concat(spec.DisplayName, " (x", owned.ToString(), ")");
+                    row.NameText.text = string.Concat(GameLocalization.GetItemName(spec.Id, spec.DisplayName), " (x", owned.ToString(), ")");
                     row.SubText.text = string.Concat(spec.Category.ToString(), "  |  ", spec.Description);
                     row.PriceText.text = string.Concat("+", spec.SellPrice.ToString(), "g");
                     row.ActionBtn.GetComponent<UnityEngine.UI.Image>().sprite = sprites.GoldButton;
-                    row.ActionBtnLabel.text = "Sell x1";
+                    row.ActionBtnLabel.text = GameLocalization.T("Sell x1", "Bán x1");
                     row.ActionBtnLabel.color = CoastalUiPixelArt.InkDeep;
                     row.ActionBtn.interactable = owned > 0;
                 }
@@ -378,13 +396,15 @@ namespace Aetherlands.UI
             {
                 if (boundInventory.TryBuy(row.ItemId, 1, out int cost))
                 {
-                    string display = boundInventory.Catalog.TryGetSpec(row.ItemId, out ItemSpec spec) ? spec.DisplayName : row.ItemId;
-                    toastText.text = string.Concat("Bought 1x ", display, " (-", cost.ToString(), "g).");
+                    string display = boundInventory.Catalog.TryGetSpec(row.ItemId, out ItemSpec spec)
+                        ? GameLocalization.GetItemName(row.ItemId, spec.DisplayName)
+                        : GameLocalization.GetItemName(row.ItemId, row.ItemId);
+                    toastText.text = GameLocalization.TF("Bought 1x {0} (-{1}g).", "Đã mua 1x {0} (-{1}g).", display, cost);
                     toastText.color = CoastalUiPixelArt.LanternGlow;
                 }
                 else
                 {
-                    toastText.text = "Purchase failed: insufficient Gold or full pack.";
+                    toastText.text = GameLocalization.T("Purchase failed: insufficient Gold or full pack.", "Mua thất bại: không đủ Vàng hoặc túi đã đầy.");
                     toastText.color = CoastalUiPixelArt.CoralLight;
                 }
             }
@@ -392,13 +412,15 @@ namespace Aetherlands.UI
             {
                 if (boundInventory.TrySell(row.ItemId, 1, out int earned))
                 {
-                    string display = boundInventory.Catalog.TryGetSpec(row.ItemId, out ItemSpec spec) ? spec.DisplayName : row.ItemId;
-                    toastText.text = string.Concat("Sold 1x ", display, " (+", earned.ToString(), "g).");
+                    string display = boundInventory.Catalog.TryGetSpec(row.ItemId, out ItemSpec spec)
+                        ? GameLocalization.GetItemName(row.ItemId, spec.DisplayName)
+                        : GameLocalization.GetItemName(row.ItemId, row.ItemId);
+                    toastText.text = GameLocalization.TF("Sold 1x {0} (+{1}g).", "Đã bán 1x {0} (+{1}g).", display, earned);
                     toastText.color = CoastalUiPixelArt.CatchGreenLight;
                 }
                 else
                 {
-                    toastText.text = "Could not sell item.";
+                    toastText.text = GameLocalization.T("Could not sell item.", "Không thể bán vật phẩm.");
                     toastText.color = CoastalUiPixelArt.CoralLight;
                 }
             }
@@ -411,12 +433,12 @@ namespace Aetherlands.UI
             if (boundInventory == null) return;
             if (boundInventory.SellAllFish(out int sold, out int earned))
             {
-                toastText.text = string.Concat("Sold ", sold.ToString(), " fish for +", earned.ToString(), "g!");
+                toastText.text = GameLocalization.TF("Sold {0} fish for +{1}g!", "Đã bán {0} con cá, nhận +{1}g!", sold, earned);
                 toastText.color = CoastalUiPixelArt.LanternGlow;
             }
             else
             {
-                toastText.text = "No fish in your pack to sell.";
+                toastText.text = GameLocalization.T("No fish in your pack to sell.", "Không có cá trong túi để bán.");
                 toastText.color = CoastalUiPixelArt.Parchment;
             }
             Refresh(boundInventory);

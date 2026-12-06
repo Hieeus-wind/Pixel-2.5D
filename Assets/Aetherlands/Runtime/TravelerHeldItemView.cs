@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -12,7 +13,16 @@ namespace Aetherlands.Coast
     public sealed class TravelerHeldItemView : MonoBehaviour
     {
         private const string HeldItemChildName = "HeldItem";
+        private const string LanternLightChildName = "AetherLanternLight";
+        private const string AetherLanternItemId = "aether_lantern";
         private const float DefaultHandPixelsPerUnit = 26f;
+        private const float LanternBaseRange = 7.5f;
+        private const float LanternNightRange = 9.0f;
+        private const float LanternBaseIntensity = 2.4f;
+        private const float LanternNightIntensityBoost = 1.55f;
+
+        private static readonly Color LanternWarmAmberColor = new Color(1.00f, 0.80f, 0.48f, 1f);
+        private static readonly Color LanternAetherCyanColor = new Color(0.58f, 0.94f, 1.00f, 1f);
 
         // Exact rod-tip pixel in ItemPixelArt.PatternFishingRod (16x16, pivot (0.25, 0.25), PPU 26):
         // row 1 (tex y=14) ends rod shaft wood 'W' at x=12; row 2 (tex y=13) starts line 's' at x=13.
@@ -40,10 +50,13 @@ namespace Aetherlands.Coast
 
         private Transform _heldItemTransform;
         private SpriteRenderer _heldItemRenderer;
+        private Light _lanternLight;
         private bool _isTool;
+        private bool _isHoldingLantern;
         private bool _hasSprite;
         private bool _hasSharedMaterialRef;
         private float _bobPhase;
+        private float _lanternFlickerSeed;
 
         // Zero-allocation fishing animation state.
         private int _fishingState;
@@ -63,9 +76,11 @@ namespace Aetherlands.Coast
 
         public bool HasHeldItem => _hasSprite;
         public bool IsHoldingTool => _hasSprite && _isTool;
+        public bool IsHoldingAetherLantern => _hasSprite && _isHoldingLantern;
 
         private void Awake()
         {
+            _lanternFlickerSeed = (GetInstanceID() & 0xFF) * 0.37f;
             CacheReferences();
             EnsureHeldItemRenderer();
             ApplyRendererVisibility();
@@ -82,6 +97,14 @@ namespace Aetherlands.Coast
             }
         }
 
+        private void OnDisable()
+        {
+            if (_lanternLight != null)
+            {
+                _lanternLight.enabled = false;
+            }
+        }
+
         private void OnDestroy()
         {
             ReleaseSharedMaterial();
@@ -89,20 +112,47 @@ namespace Aetherlands.Coast
 
         /// <summary>
         /// Sets the world-space held item sprite. Passing null hides the held item renderer.
+        /// Automatically activates the handheld Aether Lantern URP Point Light when holding "aether_lantern".
         /// </summary>
         public void SetHeldItem(Sprite sprite, bool isTool)
+        {
+            bool isLantern = sprite != null
+                && !string.IsNullOrEmpty(sprite.name)
+                && sprite.name.IndexOf(AetherLanternItemId, StringComparison.OrdinalIgnoreCase) >= 0;
+            SetHeldItemInternal(sprite, isTool, isLantern);
+        }
+
+        /// <summary>
+        /// Sets the world-space held item sprite with an explicit canonical item ID.
+        /// </summary>
+        public void SetHeldItem(Sprite sprite, bool isTool, string itemId)
+        {
+            bool isLantern = sprite != null
+                && string.Equals(itemId, AetherLanternItemId, StringComparison.Ordinal);
+            SetHeldItemInternal(sprite, isTool, isLantern);
+        }
+
+        private void SetHeldItemInternal(Sprite sprite, bool isTool, bool isLantern)
         {
             CacheReferences();
             EnsureHeldItemRenderer();
 
             _isTool = isTool;
             _hasSprite = sprite != null;
+            _isHoldingLantern = _hasSprite && isLantern;
 
             if (_heldItemRenderer != null)
             {
                 _heldItemRenderer.sprite = sprite;
                 _heldItemRenderer.enabled = _hasSprite;
             }
+
+            if (_isHoldingLantern)
+            {
+                EnsureLanternLight();
+            }
+
+            UpdateLanternLightState();
 
             if (!_isTool)
             {
@@ -208,8 +258,14 @@ namespace Aetherlands.Coast
         {
             if (!_hasSprite || _heldItemRenderer == null || !_heldItemRenderer.enabled)
             {
+                if (_lanternLight != null && _lanternLight.enabled)
+                {
+                    _lanternLight.enabled = false;
+                }
                 return;
             }
+
+            UpdateLanternLightState();
 
             int frame = Time.frameCount;
             if (_lastPoseFrame == frame)
@@ -581,6 +637,96 @@ namespace Aetherlands.Coast
             {
                 _heldItemRenderer.enabled = _hasSprite;
             }
+
+            UpdateLanternLightState();
+        }
+
+        private void EnsureLanternLight()
+        {
+            if (_lanternLight != null || _heldItemTransform == null)
+            {
+                return;
+            }
+
+            Transform existing = _heldItemTransform.Find(LanternLightChildName);
+            GameObject lightGo;
+            if (existing != null)
+            {
+                lightGo = existing.gameObject;
+            }
+            else
+            {
+                lightGo = new GameObject(LanternLightChildName);
+                lightGo.transform.SetParent(_heldItemTransform, false);
+                lightGo.transform.localPosition = new Vector3(0f, 0.14f, -0.05f);
+            }
+
+            _lanternLight = lightGo.GetComponent<Light>();
+            if (_lanternLight == null)
+            {
+                _lanternLight = lightGo.AddComponent<Light>();
+            }
+
+            _lanternLight.type = LightType.Point;
+            _lanternLight.range = LanternBaseRange;
+            _lanternLight.intensity = LanternBaseIntensity;
+            _lanternLight.color = Color.Lerp(LanternWarmAmberColor, LanternAetherCyanColor, 0.25f);
+            _lanternLight.shadows = LightShadows.None;
+            _lanternLight.renderMode = LightRenderMode.Auto;
+            _lanternLight.enabled = false;
+        }
+
+        private void UpdateLanternLightState()
+        {
+            bool isDowned = travelerView != null && travelerView.IsDownedVisual;
+            bool shouldGlow = isActiveAndEnabled
+                && _hasSprite
+                && _isHoldingLantern
+                && !isDowned
+                && _heldItemRenderer != null
+                && _heldItemRenderer.enabled
+                && _heldItemTransform != null
+                && _heldItemTransform.gameObject.activeInHierarchy;
+
+            if (!shouldGlow)
+            {
+                if (_lanternLight != null && _lanternLight.enabled)
+                {
+                    _lanternLight.enabled = false;
+                }
+                return;
+            }
+
+            if (_lanternLight == null)
+            {
+                EnsureLanternLight();
+                if (_lanternLight == null)
+                {
+                    return;
+                }
+            }
+
+            if (!_lanternLight.enabled)
+            {
+                _lanternLight.enabled = true;
+            }
+
+            float nightFactor = DayNightCycleController.Instance != null
+                ? DayNightCycleController.Instance.NightFactor
+                : 0f;
+            float nightNorm = nightFactor > 0.1f
+                ? Mathf.Clamp01((nightFactor - 0.1f) / 0.9f)
+                : 0f;
+
+            float t = Time.time + _lanternFlickerSeed;
+            float flicker = 1f + Mathf.Sin(t * 5.7f) * 0.055f + Mathf.Sin(t * 13.1f) * 0.030f;
+            float nightBoost = Mathf.Lerp(1.0f, LanternNightIntensityBoost, nightNorm);
+
+            _lanternLight.intensity = LanternBaseIntensity * nightBoost * flicker;
+            _lanternLight.range = Mathf.Lerp(LanternBaseRange, LanternNightRange, nightNorm);
+
+            float cyanBlend = 0.22f + 0.08f * Mathf.Sin(t * 2.9f) + nightNorm * 0.06f;
+            _lanternLight.color = Color.Lerp(LanternWarmAmberColor, LanternAetherCyanColor, cyanBlend);
         }
 
         private Material AcquireSharedMaterial()

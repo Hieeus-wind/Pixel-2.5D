@@ -13,12 +13,39 @@ namespace Aetherlands.Persistence
         public const string DefaultPortalId = "default";
     }
 
+    public enum AccountRole
+    {
+        Player = 0,
+        Admin = 1
+    }
+
+    public static class SecurityQuestions
+    {
+        public static readonly string[] Presets =
+        {
+            "What is your first pet's name?",
+            "What city were you born in?",
+            "What is your favorite coastal fish?",
+            "What was your childhood nickname?",
+            "What is your favorite fantasy weapon?"
+        };
+
+        public static string GetLabel(int id)
+        {
+            return id >= 0 && id < Presets.Length ? Presets[id] : string.Empty;
+        }
+    }
+
     [Serializable]
     public sealed class AccountSummary
     {
         public string AccountId;
         public string Username;
         public bool IsGuest;
+        public AccountRole Role;
+        public bool MustChangePassword;
+        public bool IsBanned;
+        public string BanReason;
     }
 
     public readonly struct AuthResult
@@ -54,6 +81,47 @@ namespace Aetherlands.Persistence
         public string PasswordSalt;
         public string CreatedUtc;
         public string LastLoginUtc;
+        public AccountRole Role;
+        public bool IsBanned;
+        public string BanReason;
+        public int SecurityQuestionId;
+        public string SecurityAnswerHash;
+        public string SecurityAnswerSalt;
+        public string RecoveryCodeHash;
+        public string RecoveryCodeSalt;
+        public string TempResetCodeHash;
+        public string TempResetCodeSalt;
+        public string TempResetExpiresUtc;
+        public bool MustChangePassword;
+        public int FailedLoginAttempts;
+        public string LockoutUntilUtc;
+    }
+
+    [Serializable]
+    public sealed class AdminAuditEntry
+    {
+        public string TimestampUtc;
+        public string ActorUsername;
+        public string Surface;
+        public string Action;
+        public string TargetId;
+        public string Details;
+    }
+
+    [Serializable]
+    public sealed class AdminAuditDatabase
+    {
+        public int SchemaVersion = PersistenceSchema.CurrentVersion;
+        public List<AdminAuditEntry> Entries = new List<AdminAuditEntry>();
+    }
+
+    [Serializable]
+    public sealed class AdminBackupInfo
+    {
+        public string BackupId;
+        public string CreatedUtc;
+        public string DirectoryPath;
+        public int FileCount;
     }
 
     [Serializable]
@@ -86,6 +154,9 @@ namespace Aetherlands.Persistence
         public int Mana = 50;
         public int Gold = 50;
         public int SelectedHotbarIndex;
+        public string EquippedWeaponId = string.Empty;
+        public string EquippedArmorId = string.Empty;
+        public string EquippedAccessoryId = string.Empty;
         public InventorySlotDto[] InventorySlots = new InventorySlotDto[PersistenceSchema.InventorySlotCount];
         public string UpdatedUtc;
 
@@ -131,7 +202,7 @@ namespace Aetherlands.Persistence
         public int SchemaVersion = PersistenceSchema.CurrentVersion;
         public string RememberedAccountId;
         public string RememberedUsername;
-        public string LastChannelName = "Aetherlands-Coast";
+        public string LastChannelName = "Harbor-1";
         public string LastRegion = "asia";
         public string LastZoneId = PersistenceSchema.DefaultZoneId;
     }

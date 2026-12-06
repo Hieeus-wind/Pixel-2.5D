@@ -15,6 +15,12 @@ namespace Aetherlands.Coast.Editor
     public sealed class WhisperingForestLandscape
     {
         public readonly Dictionary<string, CoastalMesh> surfaces = new Dictionary<string, CoastalMesh>();
+        public readonly List<Vector3> ForestTreeAnchors = new List<Vector3>();
+        public readonly List<Vector3> FernAnchors = new List<Vector3>();
+        public readonly List<Vector3> MushroomAnchors = new List<Vector3>();
+        public readonly List<Vector3> CrystalAnchors = new List<Vector3>();
+        public readonly List<PixelFoliageAnchor> PropAnchors = new List<PixelFoliageAnchor>();
+        public readonly List<Vector3> LanternLightPositions = new List<Vector3>();
         readonly Rng random;
 
         CoastalMesh wood => surfaces["Wood"];
@@ -72,8 +78,9 @@ namespace Aetherlands.Coast.Editor
             BuildSouthPortalArch(0f, -14.8f);
             BuildNorthBossGate(0f, 14.8f);
 
-            // Dense broadleaf golden-green fantasy trees with hanging lanterns around groves & rim
+            // Export deterministic HD-2D PixelFoliageProp anchors for ancient forest trees, crystals & lantern lights
             BuildForestTrees();
+            PopulateForestLightingAndCrystalAnchors();
         }
 
         void Island(float x, float z, float rx, float rz, float top, bool scatterFoliage)
@@ -135,8 +142,7 @@ namespace Aetherlands.Coast.Editor
 
             if (!scatterFoliage) return;
 
-            // Scatter grass tufts, wildflowers, and red-and-white toadstools in clear forest spots
-            Color[] flowerColors = { C("ffe478"), C("f79bb4"), C("a8e2ff"), C("fff4d4") };
+            // Scatter subtle grass tufts + export deterministic PixelFoliageProp fern & toadstool anchors
             for (int i = 0; i < 240; i++)
             {
                 float dx = Range(-1f, 1f), dz = Range(-1f, 1f);
@@ -152,23 +158,20 @@ namespace Aetherlands.Coast.Editor
                 if (wx < -6.6f && wx > -13.2f && wz > 7.4f && wz < 13.2f) continue;
 
                 var root = P(wx, 0.02f, wz);
-                for (int j = 0; j < 4; j++)
+                for (int j = 0; j < 3; j++)
                 {
                     var a = root + P(Range(-0.10f, 0.10f), 0f, Range(-0.10f, 0.10f));
-                    float ht = Range(0.10f, 0.28f);
+                    float ht = Range(0.10f, 0.24f);
                     detail.Face(a, a + P(0.06f, 0f, 0f), a + P(0.095f, ht, 0.035f), a + P(0.05f, ht * 0.65f, 0f), j % 2 == 0 ? C("a6d660") : C("4e9450"));
                 }
 
-                if (i % 7 == 0)
+                if (i % 6 == 0 && FernAnchors.Count < 26)
                 {
-                    // Wildflower stem + blossom
-                    detail.Tube(root, root + Vector3.up * 0.24f, 0.018f, 0.014f, 4, C("4e8c4c"));
-                    detail.Tube(root + Vector3.up * 0.22f, root + Vector3.up * 0.29f, 0.075f, 0.035f, 5, flowerColors[i % flowerColors.Length]);
+                    FernAnchors.Add(P(wx, 0f, wz));
                 }
-                else if (i % 11 == 0)
+                else if (i % 11 == 0 && MushroomAnchors.Count < 14)
                 {
-                    // Red-and-white toadstool mushroom
-                    Toadstool(wx, wz, Range(0.85f, 1.35f));
+                    MushroomAnchors.Add(P(wx, 0f, wz));
                 }
             }
         }
@@ -188,14 +191,35 @@ namespace Aetherlands.Coast.Editor
             // Southeast branch to Crystal Mine Entrance
             TrailStrip(P(0f, 0.014f, -3.5f), P(8.4f, 0.014f, -7.2f), 2.1f, 7);
 
-            // Stepping cobble stones along central crossroads
-            for (int i = 0; i < 10; i++)
+            // Mossy stone flagstones & border curbing around central crossroads (0, -3.5)
+            Color mossyStone = C("94a692");
+            for (int i = 0; i < 14; i++)
             {
-                float a = i * 2f * Mathf.PI / 10f;
-                float r = Range(0.6f, 1.9f);
+                float a = i * 2f * Mathf.PI / 14f;
+                float r = Range(0.55f, 1.75f);
                 float sx = Mathf.Cos(a) * r;
                 float sz = -3.5f + Mathf.Sin(a) * r;
-                rock.Box(P(sx, 0.015f, sz), P(Range(0.35f, 0.58f), 0.04f, Range(0.32f, 0.52f)), Shade(0.86f, 0.96f));
+                rock.Box(P(sx, 0.020f, sz), P(Range(0.42f, 0.68f), 0.045f, Range(0.36f, 0.58f)), Tint(mossyStone, 0.86f, 1.0f));
+            }
+            // Outer stone curb ring framing the crossroads hub (with openings along trails)
+            for (int i = 0; i < 20; i++)
+            {
+                float a = i * 2f * Mathf.PI / 20f;
+                float cx = Mathf.Cos(a) * 2.55f;
+                float cz = -3.5f + Mathf.Sin(a) * 2.45f;
+                // Leave openings for the main N/S and E/W branches
+                if (Mathf.Abs(cx) < 1.25f) continue;
+                if (Mathf.Abs(cz - (-3.5f)) < 0.85f && cx > 0f) continue;
+                rock.Box(P(cx, 0.042f, cz), P(Range(0.38f, 0.56f), 0.085f, Range(0.32f, 0.48f)), Tint(C("8a9c88"), 0.84f, 0.98f));
+            }
+            // Staggered mossy stone border curbing along the main south-to-bridge trail
+            for (float z = -13.8f; z <= 1.0f; z += 1.25f)
+            {
+                if (z > -5.6f && z < -1.2f) continue; // crossroads clearing
+                float jL = Range(-0.10f, 0.10f);
+                float jR = Range(-0.10f, 0.10f);
+                rock.Box(P(-1.52f + jL, 0.042f, z), P(0.32f, 0.085f, Range(0.68f, 0.94f)), Tint(mossyStone, 0.85f, 0.98f));
+                rock.Box(P(1.52f + jR, 0.042f, z), P(0.32f, 0.085f, Range(0.68f, 0.94f)), Tint(mossyStone, 0.85f, 0.98f));
             }
         }
 
@@ -414,9 +438,9 @@ namespace Aetherlands.Coast.Editor
             wood.Box(P(cx, 2.36f, cz + 0.88f), P(2.65f, 0.30f, 0.36f), Color.white);
             detail.Box(P(cx, 2.02f, cz + 1.02f), P(0.24f, 0.30f, 0.24f), C("ffe885"));
 
-            // Glowing blue crystal clusters flanking the mine entrance
-            CrystalCluster(cx - 1.85f, cz + 1.10f, 1.05f);
-            CrystalCluster(cx + 1.75f, cz + 1.15f, 0.95f);
+            // Export GlowingCrystalSpire anchors flanking the mine entrance (rendered via PixelFoliageProp)
+            CrystalAnchors.Add(P(cx - 1.85f, 0f, cz + 1.10f));
+            CrystalAnchors.Add(P(cx + 1.75f, 0f, cz + 1.15f));
 
             // Wooden mine cart & supply crates on short rail ties
             for (int i = 0; i < 4; i++)
@@ -487,47 +511,42 @@ namespace Aetherlands.Coast.Editor
 
             for (int i = 0; i < treeSpots.Length; i++)
             {
-                float h = Range(3.2f, 4.3f);
-                bool hasLantern = i % 3 == 0;
-                BroadleafTree(treeSpots[i], h, hasLantern);
+                ForestTreeAnchors.Add(treeSpots[i]);
             }
-        }
 
-        void BroadleafTree(Vector3 root, float h, bool hasLantern)
-        {
-            // Sturdy tapering trunk
-            float trunkH = h * 0.56f;
-            wood.Tube(root, root + Vector3.up * trunkH, 0.34f, 0.22f, 7, Shade(0.78f, 0.90f));
-
-            // Layered golden-green fantasy broadleaf canopy puffs
-            Vector3 crown = root + Vector3.up * (trunkH + 0.72f);
-            Color[] canopyTints = { C("5ca447"), C("7ac24c"), C("a4d652"), C("c6de62") };
-            detail.Tube(crown - Vector3.up * 0.45f, crown + Vector3.up * 0.45f, 1.38f, 1.15f, 8, canopyTints[0]);
-            detail.Tube(crown + P(-0.55f, 0.05f, -0.35f), crown + P(-0.55f, 0.75f, -0.35f), 0.92f, 0.68f, 7, canopyTints[1]);
-            detail.Tube(crown + P(0.58f, 0.12f, 0.32f), crown + P(0.58f, 0.84f, 0.32f), 0.88f, 0.62f, 7, canopyTints[2]);
-            detail.Tube(crown + Vector3.up * 0.38f, crown + Vector3.up * 1.12f, 0.86f, 0.42f, 7, canopyTints[3]);
-
-            if (hasLantern)
+            // Lush HD-2D berry/leaf shrubs flanking the South entrance, Mill yard, and forest clearings
+            Vector3[] bushSpots =
             {
-                Vector3 branchEnd = root + P(0.72f, trunkH - 0.15f, -0.45f);
-                wood.Beam(root + Vector3.up * (trunkH - 0.25f), branchEnd, 0.09f, 0.09f, Shade(0.80f, 0.90f));
-                detail.Tube(branchEnd, branchEnd - Vector3.up * 0.22f, 0.02f, 0.02f, 4, C("4d423e"));
-                detail.Box(branchEnd - Vector3.up * 0.38f, P(0.24f, 0.32f, 0.24f), C("ffe885"));
+                P(-2.9f, 0f, -13.2f), P(2.9f, 0f, -13.2f),
+                P(-4.2f, 0f, -9.8f), P(3.8f, 0f, -9.6f),
+                P(-12.6f, 0f, 1.4f), P(-6.8f, 0f, 5.4f),
+                P(5.2f, 0f, 3.8f), P(12.8f, 0f, 1.8f)
+            };
+            for (int i = 0; i < bushSpots.Length; i++)
+            {
+                PropAnchors.Add(new PixelFoliageAnchor(
+                    PixelFoliageKind.GardenBush,
+                    bushSpots[i],
+                    i % 3,
+                    Range(0.90f, 1.08f)));
             }
         }
 
-        void CrystalCluster(float cx, float cz, float scale)
+        void PopulateForestLightingAndCrystalAnchors()
         {
-            detail.Tube(P(cx, 0f, cz), P(cx + 0.08f * scale, 1.15f * scale, cz - 0.05f * scale), 0.24f * scale, 0.03f, 6, C("48c6ff"));
-            detail.Tube(P(cx - 0.22f * scale, 0f, cz + 0.12f * scale), P(cx - 0.36f * scale, 0.78f * scale, cz + 0.18f * scale), 0.16f * scale, 0.025f, 5, C("7ae8ff"));
-            detail.Tube(P(cx + 0.22f * scale, 0f, cz + 0.10f * scale), P(cx + 0.34f * scale, 0.68f * scale, cz + 0.16f * scale), 0.15f * scale, 0.025f, 5, C("38a2e0"));
-        }
+            // GlowingCrystalSpire anchors around Ancient Stone Ruins & North Boss Gate
+            CrystalAnchors.Add(P(7.4f, 0f, 3.6f));
+            CrystalAnchors.Add(P(11.0f, 0f, 0.6f));
+            CrystalAnchors.Add(P(-3.1f, 0f, 14.3f));
+            CrystalAnchors.Add(P(3.1f, 0f, 14.3f));
 
-        void Toadstool(float cx, float cz, float scale)
-        {
-            detail.Tube(P(cx, 0f, cz), P(cx, 0.18f * scale, cz), 0.045f * scale, 0.036f * scale, 5, C("f4ecd8"));
-            detail.Tube(P(cx, 0.16f * scale, cz), P(cx, 0.28f * scale, cz), 0.15f * scale, 0.05f * scale, 6, C("d94c44"));
-            detail.Box(P(cx + 0.05f * scale, 0.24f * scale, cz - 0.04f * scale), P(0.05f * scale, 0.04f * scale, 0.05f * scale), C("fffaf0"));
+            // Warm golden lantern light positions (South Portal, Footbridge lanterns, Campfire, Crystal Mine, Mill)
+            LanternLightPositions.Add(P(0f, 2.34f, -14.8f));
+            LanternLightPositions.Add(P(-1.75f, 2.35f, 1.45f));
+            LanternLightPositions.Add(P(1.75f, 2.35f, 1.45f));
+            LanternLightPositions.Add(P(-8.4f, 0.85f, 9.6f));
+            LanternLightPositions.Add(P(9.6f, 2.02f, -7.18f));
+            LanternLightPositions.Add(P(-9.8f, 1.85f, 1.4f));
         }
 
         void Fence(float x0, float z0, float x1, float z1)
@@ -546,7 +565,19 @@ namespace Aetherlands.Coast.Editor
 
         void Barrel(float cx, float cz, float h)
         {
-            wood.Tube(P(cx, 0f, cz), P(cx, h, cz), 0.36f, 0.34f, 8, Shade(0.85f, 0.95f));
+            const float rBot = 0.36f;
+            const float rTop = 0.34f;
+            wood.Tube(P(cx, 0f, cz), P(cx, h, cz), rBot, rTop, 8, Shade(0.85f, 0.95f));
+
+            // Two crisp dark-iron hoop bands around lower & upper thirds
+            Color ironHoop = C("2d313d");
+            const float bandH = 0.065f;
+            float yLow = h * 0.24f;
+            float yHigh = h * 0.72f;
+            float rLow = Mathf.Lerp(rBot, rTop, 0.28f) + 0.016f;
+            float rHigh = Mathf.Lerp(rBot, rTop, 0.76f) + 0.016f;
+            detail.Tube(P(cx, yLow, cz), P(cx, yLow + bandH, cz), rLow, rLow, 8, ironHoop);
+            detail.Tube(P(cx, yHigh, cz), P(cx, yHigh + bandH, cz), rHigh, rHigh, 8, ironHoop);
         }
 
         void LanternPost(float cx, float cz)

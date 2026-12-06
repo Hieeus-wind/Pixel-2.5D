@@ -229,24 +229,72 @@ namespace Aetherlands.Fishing
                 return new FishSpec("anchovy", "Anchovy", 24f, 0.85f, FishBehaviorPattern.Smooth, 12f, 22f, FishRarity.Common, 1f);
             }
 
-            float totalWeight = 0f;
-            for (int i = 0; i < catalog.Count; i++)
+            bool isNight = FishingRules.IsNightProvider != null && FishingRules.IsNightProvider();
+            bool isRainy = FishingRules.IsRainyProvider != null && FishingRules.IsRainyProvider();
+
+            float totalWeight = ComputeTotalWeight(isNight, isRainy, enforceNocturnalFilter: true);
+            bool enforceNocturnalFilter = totalWeight > 0f;
+            if (!enforceNocturnalFilter)
             {
-                // Longer casts mildly boost rarer fish odds.
-                float rarityBoost = 1f + CastPower * 0.35f * (int)catalog[i].Rarity;
-                totalWeight += Math.Max(0.01f, catalog[i].SpawnWeight) * rarityBoost;
+                totalWeight = ComputeTotalWeight(isNight, isRainy, enforceNocturnalFilter: false);
             }
 
             float pick = rng.Range(0f, totalWeight);
             float running = 0f;
             for (int i = 0; i < catalog.Count; i++)
             {
-                float rarityBoost = 1f + CastPower * 0.35f * (int)catalog[i].Rarity;
-                running += Math.Max(0.01f, catalog[i].SpawnWeight) * rarityBoost;
+                float weight = EvaluateSpeciesWeight(catalog[i], isNight, isRainy, enforceNocturnalFilter);
+                if (weight <= 0f) continue;
+
+                running += weight;
                 if (pick <= running) return catalog[i];
             }
 
+            for (int i = catalog.Count - 1; i >= 0; i--)
+            {
+                if (!enforceNocturnalFilter || !catalog[i].NocturnalOnly || isNight)
+                {
+                    return catalog[i];
+                }
+            }
+
             return catalog[catalog.Count - 1];
+        }
+
+        float ComputeTotalWeight(bool isNight, bool isRainy, bool enforceNocturnalFilter)
+        {
+            float totalWeight = 0f;
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                totalWeight += EvaluateSpeciesWeight(catalog[i], isNight, isRainy, enforceNocturnalFilter);
+            }
+
+            return totalWeight;
+        }
+
+        float EvaluateSpeciesWeight(FishSpec spec, bool isNight, bool isRainy, bool enforceNocturnalFilter)
+        {
+            if (enforceNocturnalFilter && spec.NocturnalOnly && !isNight)
+            {
+                return 0f;
+            }
+
+            // Longer casts mildly boost rarer fish odds.
+            float rarityBoost = 1f + CastPower * 0.35f * (int)spec.Rarity;
+            float rainBoost = 1f;
+            if (isRainy)
+            {
+                if (spec.Rarity >= FishRarity.Rare)
+                {
+                    rainBoost = 1.45f;
+                }
+                else if (spec.Rarity == FishRarity.Uncommon)
+                {
+                    rainBoost = 1.20f;
+                }
+            }
+
+            return Math.Max(0.01f, spec.SpawnWeight) * rarityBoost * rainBoost;
         }
 
         void TransitionTo(FishingState next)

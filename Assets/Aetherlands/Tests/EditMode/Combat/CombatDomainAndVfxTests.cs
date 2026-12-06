@@ -163,6 +163,67 @@ namespace Aetherlands.Combat.Tests
         }
 
         [Test]
+        public void EnemySpriteArt_GeneratesNonEmptyPointFilteredFramesForAllArchetypesAndStatesAndDisposesCleanly()
+        {
+            var spriteArt = new EnemySpriteArt();
+            try
+            {
+                Assert.AreEqual(2, spriteArt.GetFrameCount(EnemyAnimState.Idle));
+                Assert.AreEqual(3, spriteArt.GetFrameCount(EnemyAnimState.Run));
+                Assert.AreEqual(2, spriteArt.GetFrameCount(EnemyAnimState.Windup));
+                Assert.AreEqual(2, spriteArt.GetFrameCount(EnemyAnimState.Attack));
+                Assert.AreEqual(1, spriteArt.GetFrameCount(EnemyAnimState.Hurt));
+                Assert.AreEqual(3, spriteArt.GetFrameCount(EnemyAnimState.Death));
+
+                foreach (EnemyArchetype archetype in Enum.GetValues(typeof(EnemyArchetype)))
+                {
+                    int expectedSize = archetype switch
+                    {
+                        EnemyArchetype.ShoreCrab => 32,
+                        EnemyArchetype.SporeCreature => 32,
+                        EnemyArchetype.ArmoredGuardian => 40,
+                        EnemyArchetype.ReefWardenBoss => 56,
+                        _ => 32
+                    };
+
+                    foreach (EnemyAnimState state in Enum.GetValues(typeof(EnemyAnimState)))
+                    {
+                        int frameCount = spriteArt.GetFrameCount(state);
+                        Assert.Greater(frameCount, 0, $"{archetype}/{state} frame count");
+
+                        Sprite firstFrame = spriteArt.GetFrame(archetype, state, 0);
+                        for (int f = 0; f < frameCount; f++)
+                        {
+                            Sprite frame = spriteArt.GetFrame(archetype, state, f);
+                            Assert.IsNotNull(frame, $"Null sprite for {archetype}/{state}[{f}]");
+                            Assert.IsNotNull(frame.texture, $"Null texture for {archetype}/{state}[{f}]");
+                            Assert.AreEqual(FilterMode.Point, frame.texture.filterMode, $"{archetype}/{state}[{f}] filterMode");
+                            Assert.AreEqual(expectedSize, frame.texture.width, $"{archetype}/{state}[{f}] width");
+                            Assert.AreEqual(expectedSize, frame.texture.height, $"{archetype}/{state}[{f}] height");
+                            Assert.Greater(CountOpaquePixels(frame.texture), 20, $"Too few opaque pixels for {archetype}/{state}[{f}]");
+                        }
+
+                        // Index wrapping stays safe and deterministic
+                        Assert.AreSame(firstFrame, spriteArt.GetFrame(archetype, state, frameCount));
+                    }
+                }
+
+                // 4 archetypes * 13 frames * 2 objects (Texture2D + Sprite) = 104 owned resources
+                Assert.AreEqual(4 * 13 * 2, spriteArt.OwnedResourceCount);
+                Assert.IsFalse(spriteArt.IsDisposed);
+            }
+            finally
+            {
+                spriteArt.Dispose();
+            }
+
+            Assert.IsTrue(spriteArt.IsDisposed);
+            Assert.AreEqual(0, spriteArt.OwnedResourceCount);
+            Assert.IsNull(spriteArt.GetFrame(EnemyArchetype.ShoreCrab, EnemyAnimState.Idle, 0));
+            Assert.IsNull(spriteArt.GetFrame(EnemyArchetype.ReefWardenBoss, EnemyAnimState.Death, 2));
+        }
+
+        [Test]
         public void PlayerVitalsModel_TakeDamage_DownedAndRevive()
         {
             var model = new PlayerVitalsModel();

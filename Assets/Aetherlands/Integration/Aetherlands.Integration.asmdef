@@ -2,13 +2,19 @@
     "name": "Aetherlands.Integration",
     "rootNamespace": "Aetherlands.Integration",
     "references": [
+        "Aetherlands.AppFlow",
+        "Aetherlands.Audio",
+        "Aetherlands.Character",
         "Aetherlands.Coast",
+        "Aetherlands.Combat",
         "Aetherlands.Economy",
         "Aetherlands.Fishing",
         "Aetherlands.Networking",
         "Aetherlands.UI",
         "Aetherlands.Vitals",
-        "Fusion.Unity"
+        "Fusion.Unity",
+        "Photon.Realtime",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

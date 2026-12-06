@@ -1,4 +1,5 @@
 using System;
+using Aetherlands.Coast;
 using Aetherlands.Economy;
 using UnityEngine;
 
@@ -20,6 +21,10 @@ namespace Aetherlands.UI
         readonly Font font;
         readonly GameObject rootObj;
         readonly GameObject quickBarObj;
+        readonly UnityEngine.UI.Text bagBtnLabel;
+        readonly UnityEngine.UI.Text shopBtnLabel;
+        readonly UnityEngine.UI.Text tradeBtnLabel;
+        readonly UnityEngine.UI.Text roomBtnLabel;
         readonly UnityEngine.UI.Text goldText;
         readonly UnityEngine.UI.Text activeItemLabel;
         readonly CanvasGroup activeItemGroup;
@@ -191,10 +196,11 @@ namespace Aetherlands.UI
             grid.constraint = UnityEngine.UI.GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 2;
 
-            CoastalUiFactory.CreateButton("BagBtn", gridGo.transform, sprites.SilverButton, font, "[I] Bag", 11, CoastalUiPixelArt.InkOutline, onBagClicked, out _, out _);
-            CoastalUiFactory.CreateButton("ShopBtn", gridGo.transform, sprites.SilverButton, font, "[B] Shop", 11, CoastalUiPixelArt.InkOutline, onShopClicked, out _, out _);
-            CoastalUiFactory.CreateButton("TradeBtn", gridGo.transform, sprites.SilverButton, font, "[T] Trade", 11, CoastalUiPixelArt.InkOutline, onTradeClicked, out _, out _);
-            CoastalUiFactory.CreateButton("RoomBtn", gridGo.transform, sprites.SilverButton, font, "[M] Room", 11, CoastalUiPixelArt.InkOutline, onRoomClicked, out _, out _);
+            CoastalUiFactory.CreateButton("BagBtn", gridGo.transform, sprites.SilverButton, font, "[I] Bag", 11, CoastalUiPixelArt.InkOutline, onBagClicked, out _, out bagBtnLabel);
+            CoastalUiFactory.CreateButton("ShopBtn", gridGo.transform, sprites.SilverButton, font, "[B] Shop", 11, CoastalUiPixelArt.InkOutline, onShopClicked, out _, out shopBtnLabel);
+            CoastalUiFactory.CreateButton("TradeBtn", gridGo.transform, sprites.SilverButton, font, "[T] Trade", 11, CoastalUiPixelArt.InkOutline, onTradeClicked, out _, out tradeBtnLabel);
+            CoastalUiFactory.CreateButton("RoomBtn", gridGo.transform, sprites.SilverButton, font, "[M] Room", 11, CoastalUiPixelArt.InkOutline, onRoomClicked, out _, out roomBtnLabel);
+            RefreshLocalization(null);
 
             // Compact dark slate-navy gold pill beneath the quick buttons.
             var goldCard = CoastalUiFactory.CreatePanel("GoldPill", quickBarObj.transform, sprites.SlateInnerBox, UnityEngine.UI.Image.Type.Sliced, false, out var goldRect);
@@ -224,6 +230,24 @@ namespace Aetherlands.UI
             if (quickBarObj.activeSelf != visible)
             {
                 quickBarObj.SetActive(visible);
+            }
+        }
+
+        public void RefreshLocalization(PlayerInventory inventory)
+        {
+            if (bagBtnLabel != null) bagBtnLabel.text = GameLocalization.T("[I] Bag", "[I] Túi");
+            if (shopBtnLabel != null) shopBtnLabel.text = GameLocalization.T("[B] Shop", "[B] Chợ");
+            if (tradeBtnLabel != null) tradeBtnLabel.text = GameLocalization.T("[T] Trade", "[T] Giao dịch");
+            if (roomBtnLabel != null) roomBtnLabel.text = GameLocalization.T("[M] Room", "[M] Phòng");
+
+            if (labelTimer > 0f && inventory != null)
+            {
+                inventory.EnsureInitialized();
+                InventorySlot selectedSlot = inventory.Model.SelectedHotbarSlot;
+                if (!selectedSlot.IsEmpty && inventory.Catalog != null && inventory.Catalog.TryGetSpec(selectedSlot.ItemId, out ItemSpec spec))
+                {
+                    activeItemLabel.text = GameLocalization.GetItemName(spec.Id, spec.DisplayName);
+                }
             }
         }
 
@@ -273,7 +297,7 @@ namespace Aetherlands.UI
 
                 if (!selectedSlot.IsEmpty && catalog != null && catalog.TryGetSpec(selectedSlot.ItemId, out ItemSpec spec))
                 {
-                    ShowActiveItemLabel(spec.DisplayName);
+                    ShowActiveItemLabel(GameLocalization.GetItemName(spec.Id, spec.DisplayName));
                 }
                 else
                 {

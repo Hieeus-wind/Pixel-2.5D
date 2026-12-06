@@ -310,9 +310,9 @@ namespace Aetherlands.Economy.Tests
         }
 
         [Test]
-        public void ItemCatalog_RuntimeDefault_HasAll17ItemsAndExactCoastalFishIds()
+        public void ItemCatalog_RuntimeDefault_HasAll30ItemsAndExactCoastalFishIds()
         {
-            Assert.AreEqual(17, _catalog.AllItems.Count);
+            Assert.AreEqual(30, _catalog.AllItems.Count);
             Assert.AreEqual(10, _catalog.ShopBuyableItems.Count);
 
             string[] expectedFish =
@@ -332,6 +332,65 @@ namespace Aetherlands.Economy.Tests
                 Assert.AreEqual(ItemCategory.Fish, spec.Category);
                 Assert.Greater(spec.SellPrice, previousSellPrice, "Expected strictly rising fish sell price for " + expectedFish[i]);
                 previousSellPrice = spec.SellPrice;
+            }
+
+            string[] expectedM5Materials =
+            {
+                ItemIds.AncientOakWood,
+                ItemIds.ForestHerb,
+                ItemIds.BlueCrystal
+            };
+
+            for (int i = 0; i < expectedM5Materials.Length; i++)
+            {
+                Assert.IsTrue(_catalog.TryGetSpec(expectedM5Materials[i], out ItemSpec matSpec), "Missing material: " + expectedM5Materials[i]);
+                Assert.AreEqual(ItemCategory.Material, matSpec.Category);
+            }
+
+            string[] expectedM5Gear =
+            {
+                ItemIds.CrystalBlade,
+                ItemIds.OakBuckler,
+                ItemIds.ReefMail,
+                ItemIds.TidecallerRing
+            };
+
+            for (int i = 0; i < expectedM5Gear.Length; i++)
+            {
+                Assert.IsTrue(_catalog.TryGetSpec(expectedM5Gear[i], out ItemSpec gearSpec), "Missing gear: " + expectedM5Gear[i]);
+                Assert.AreEqual(ItemCategory.Equipment, gearSpec.Category);
+                Assert.AreEqual(1, gearSpec.MaxStack);
+            }
+
+            Assert.IsTrue(_catalog.TryGetSpec(ItemIds.HerbalTonic, out ItemSpec tonicSpec));
+            Assert.AreEqual(ItemCategory.Consumable, tonicSpec.Category);
+
+            // Nocturnal Ecology & Handheld Aether Lantern items
+            Assert.IsTrue(_catalog.TryGetSpec(ItemIds.AetherLantern, out ItemSpec lanternSpec));
+            Assert.AreEqual(ItemCategory.Tool, lanternSpec.Category);
+            Assert.AreEqual(1, lanternSpec.MaxStack);
+            Assert.Greater(lanternSpec.SellPrice, 0);
+
+            Assert.IsTrue(_catalog.TryGetSpec(ItemIds.Moonshard, out ItemSpec moonshardSpec));
+            Assert.AreEqual(ItemCategory.Material, moonshardSpec.Category);
+            Assert.Greater(moonshardSpec.SellPrice, 0);
+
+            string[] expectedNocturnalFish =
+            {
+                ItemIds.MoonlightSquid,
+                ItemIds.AbyssalAngler,
+                ItemIds.StarlightKoi
+            };
+
+            int prevNocturnalSellPrice = 0;
+            for (int i = 0; i < expectedNocturnalFish.Length; i++)
+            {
+                Assert.IsTrue(_catalog.TryGetSpec(expectedNocturnalFish[i], out ItemSpec nocturnalSpec),
+                    "Missing nocturnal fish: " + expectedNocturnalFish[i]);
+                Assert.AreEqual(ItemCategory.Fish, nocturnalSpec.Category);
+                Assert.Greater(nocturnalSpec.SellPrice, prevNocturnalSellPrice,
+                    "Expected strictly rising nocturnal fish sell price for " + expectedNocturnalFish[i]);
+                prevNocturnalSellPrice = nocturnalSpec.SellPrice;
             }
         }
 
@@ -368,12 +427,12 @@ namespace Aetherlands.Economy.Tests
         }
 
         [Test]
-        public void ItemPixelArt_CreatesValidUiAndWorldHandSpritesForAll17ItemsAndDisposesCleanly()
+        public void ItemPixelArt_CreatesValidUiAndWorldHandSpritesForAll30ItemsAndDisposesCleanly()
         {
-            var owned = new List<Object>(68);
+            var owned = new List<Object>(120);
             try
             {
-                Assert.AreEqual(17, DefaultItemData.Entries.Length);
+                Assert.AreEqual(30, DefaultItemData.Entries.Length);
 
                 for (int i = 0; i < DefaultItemData.Entries.Length; i++)
                 {
@@ -412,7 +471,7 @@ namespace Aetherlands.Economy.Tests
                     Assert.Greater(opaqueCount, 30, "Expected rich pixel art (>30 opaque pixels) for " + itemId);
                 }
 
-                Assert.AreEqual(68, owned.Count, "Expected 34 textures + 34 sprites tracked in ownedResources.");
+                Assert.AreEqual(120, owned.Count, "Expected 60 textures + 60 sprites tracked in ownedResources.");
             }
             finally
             {
@@ -426,6 +485,175 @@ namespace Aetherlands.Economy.Tests
 
                 owned.Clear();
             }
+        }
+
+        [Test]
+        public void CraftingRules_SuccessMissingIngredientsGoldAndFullBag_AreAtomic()
+        {
+            Assert.GreaterOrEqual(CraftingCatalog.DefaultRecipes.Length, 7);
+            Assert.IsTrue(CraftingCatalog.TryGetRecipe("craft_crystal_blade", out CraftingRecipeDefinition bladeRecipe));
+
+            var inv = new InventoryModel();
+            inv.AddGold(100);
+            inv.TryAddItem(ItemIds.BlueCrystal, 2, 99); // Needs 3
+            inv.TryAddItem(ItemIds.AncientOakWood, 2, 99);
+            inv.TryAddItem(ItemIds.TidalPearl, 1, 99);
+
+            // Missing 1 BlueCrystal -> atomic fail
+            Assert.IsFalse(CraftingRules.CanCraft(inv, bladeRecipe));
+            Assert.IsFalse(CraftingRules.TryCraft(inv, bladeRecipe, out string reason, _catalog));
+            Assert.IsFalse(string.IsNullOrEmpty(reason));
+            Assert.AreEqual(100, inv.Gold);
+            Assert.AreEqual(2, inv.GetCount(ItemIds.BlueCrystal));
+            Assert.AreEqual(0, inv.GetCount(ItemIds.CrystalBlade));
+
+            // Add 3rd BlueCrystal -> craft succeeds
+            inv.TryAddItem(ItemIds.BlueCrystal, 1, 99);
+            Assert.IsTrue(CraftingRules.CanCraft(inv, bladeRecipe));
+            Assert.IsTrue(CraftingRules.TryCraft(inv, bladeRecipe, out reason, _catalog));
+            Assert.AreEqual(65, inv.Gold);
+            Assert.AreEqual(0, inv.GetCount(ItemIds.BlueCrystal));
+            Assert.AreEqual(0, inv.GetCount(ItemIds.AncientOakWood));
+            Assert.AreEqual(0, inv.GetCount(ItemIds.TidalPearl));
+            Assert.AreEqual(1, inv.GetCount(ItemIds.CrystalBlade));
+
+            // Full bag with leftover ingredient stacks -> rejects atomically
+            Assert.IsTrue(CraftingCatalog.TryGetRecipe("craft_oak_buckler", out CraftingRecipeDefinition bucklerRecipe));
+            var fullInv = new InventoryModel();
+            fullInv.AddGold(100);
+            fullInv.SetSlot(0, ItemIds.AncientOakWood, 10); // Consumes 3 -> 7 remain (slot stays occupied)
+            fullInv.SetSlot(1, ItemIds.SeaShell, 10);       // Consumes 2 -> 8 remain (slot stays occupied)
+            for (int i = 2; i < InventoryModel.TotalSlotCount; i++)
+            {
+                fullInv.SetSlot(i, ItemIds.FishingRod, 1);
+            }
+
+            Assert.IsFalse(CraftingRules.CanCraft(fullInv, bucklerRecipe));
+            Assert.IsFalse(CraftingRules.TryCraft(fullInv, bucklerRecipe, out _, _catalog));
+            Assert.AreEqual(100, fullInv.Gold);
+            Assert.AreEqual(10, fullInv.GetCount(ItemIds.AncientOakWood));
+            Assert.AreEqual(0, fullInv.GetCount(ItemIds.OakBuckler));
+
+            // Full bag where exact ingredient stack is consumed -> frees a slot -> succeeds!
+            fullInv.SetSlot(0, ItemIds.AncientOakWood, 3);
+            Assert.IsTrue(CraftingRules.CanCraft(fullInv, bucklerRecipe));
+            Assert.IsTrue(CraftingRules.TryCraft(fullInv, bucklerRecipe, out _, _catalog));
+            Assert.AreEqual(85, fullInv.Gold);
+            Assert.AreEqual(0, fullInv.GetCount(ItemIds.AncientOakWood));
+            Assert.AreEqual(8, fullInv.GetCount(ItemIds.SeaShell));
+            Assert.AreEqual(1, fullInv.GetCount(ItemIds.OakBuckler));
+        }
+
+        [Test]
+        public void EquipmentModel_EquipSwapUnequipAndGearStats_WorkAcrossAllSlots()
+        {
+            var inv = new InventoryModel();
+            var equip = new EquipmentModel();
+            int changedEvents = 0;
+            equip.OnEquipmentChanged += () => changedEvents++;
+
+            inv.SetSlot(0, ItemIds.IronShortsword, 1);
+            inv.SetSlot(1, ItemIds.CrystalBlade, 1);
+            inv.SetSlot(2, ItemIds.ReefMail, 1);
+            inv.SetSlot(3, ItemIds.TidecallerRing, 1);
+            inv.SetSlot(4, ItemIds.SeaShell, 3);
+
+            // Non-equippable item fails cleanly
+            Assert.IsFalse(equip.TryEquipFromInventory(inv, 4, out _, _catalog));
+            Assert.AreEqual(GearStats.Zero, equip.GetTotalStats());
+            Assert.AreEqual(0, changedEvents);
+
+            // Equip M4 IronShortsword (+5 ATK)
+            Assert.IsTrue(equip.TryEquipFromInventory(inv, 0, out _, _catalog));
+            Assert.AreEqual(ItemIds.IronShortsword, equip.EquippedWeaponId);
+            Assert.IsTrue(inv.GetSlot(0).IsEmpty);
+            Assert.AreEqual(new GearStats(5, 0, 0, 0), equip.GetTotalStats());
+
+            // Swap Weapon to M5 CrystalBlade (+12 ATK) -> IronShortsword returns to slot 1
+            Assert.IsTrue(equip.TryEquipFromInventory(inv, 1, out _, _catalog));
+            Assert.AreEqual(ItemIds.CrystalBlade, equip.EquippedWeaponId);
+            Assert.AreEqual(ItemIds.IronShortsword, inv.GetSlot(1).ItemId);
+            Assert.AreEqual(new GearStats(12, 0, 0, 0), equip.GetTotalStats());
+
+            // Equip ReefMail (+14 DEF, +30 MaxHP) and TidecallerRing (+6 ATK, +20 MaxMana)
+            Assert.IsTrue(equip.TryEquipFromInventory(inv, 2, out _, _catalog));
+            Assert.IsTrue(equip.TryEquipFromInventory(inv, 3, out _, _catalog));
+            Assert.AreEqual(new GearStats(18, 14, 30, 20), equip.GetTotalStats());
+            Assert.AreEqual(4, changedEvents);
+
+            // Unequip Armor -> ReefMail returns to inventory and stats drop
+            Assert.IsTrue(equip.TryUnequipToInventory(inv, EquipmentSlotType.Armor, out _, _catalog));
+            Assert.AreEqual(string.Empty, equip.EquippedArmorId);
+            Assert.AreEqual(1, inv.GetCount(ItemIds.ReefMail));
+            Assert.AreEqual(new GearStats(18, 0, 0, 20), equip.GetTotalStats());
+            Assert.AreEqual(5, changedEvents);
+        }
+
+        [Test]
+        public void PlayerInventory_CraftAndEquipWorkflow_FiresEventsAndPreservesStarterKit()
+        {
+            var go = new GameObject("TestPlayerInventoryM5");
+            try
+            {
+                PlayerInventory playerInv = go.AddComponent<PlayerInventory>();
+                playerInv.EnsureInitialized();
+
+                int equipEvents = 0;
+                playerInv.OnEquipmentChanged += () => equipEvents++;
+
+                // Starter kit remains unchanged
+                Assert.AreEqual(ItemIds.FishingRod, playerInv.Model.GetSlot(0).ItemId);
+                Assert.AreEqual(50, playerInv.Model.Gold);
+                Assert.AreEqual(GearStats.Zero, playerInv.GetTotalEquipmentStats());
+
+                // Grant materials and craft Oak Buckler
+                playerInv.Model.TryAddItem(ItemIds.AncientOakWood, 3, 99);
+                Assert.IsTrue(playerInv.TryCraftById("craft_oak_buckler", out string craftReason), craftReason);
+                Assert.AreEqual(1, playerInv.Model.GetCount(ItemIds.OakBuckler));
+
+                int bucklerSlot = -1;
+                for (int i = 0; i < InventoryModel.TotalSlotCount; i++)
+                {
+                    if (playerInv.Model.GetSlot(i).ItemId == ItemIds.OakBuckler)
+                    {
+                        bucklerSlot = i;
+                        break;
+                    }
+                }
+
+                Assert.GreaterOrEqual(bucklerSlot, 0);
+                Assert.IsTrue(playerInv.TryEquipFromSlot(bucklerSlot, out _));
+                Assert.AreEqual(1, equipEvents);
+                Assert.AreEqual(new GearStats(0, 8, 0, 0), playerInv.GetTotalEquipmentStats());
+
+                Assert.IsTrue(playerInv.TryUnequip(EquipmentSlotType.Armor, out _));
+                Assert.AreEqual(2, equipEvents);
+                Assert.AreEqual(GearStats.Zero, playerInv.GetTotalEquipmentStats());
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void CraftingRules_AetherLanternRecipe_ConsumesOakWoodAndBlueCrystalAtomically()
+        {
+            Assert.IsTrue(CraftingCatalog.TryGetRecipe("craft_aether_lantern", out CraftingRecipeDefinition lanternRecipe));
+            Assert.AreEqual(ItemIds.AetherLantern, lanternRecipe.OutputItemId);
+            Assert.AreEqual(1, lanternRecipe.OutputQuantity);
+
+            var inv = new InventoryModel();
+            inv.AddGold(50);
+            inv.TryAddItem(ItemIds.AncientOakWood, 2, 99);
+            inv.TryAddItem(ItemIds.BlueCrystal, 1, 99);
+
+            Assert.IsTrue(CraftingRules.CanCraft(inv, lanternRecipe, out _, _catalog));
+            Assert.IsTrue(CraftingRules.TryCraft(inv, lanternRecipe, out string reason, _catalog), reason);
+            Assert.AreEqual(1, inv.GetCount(ItemIds.AetherLantern));
+            Assert.AreEqual(0, inv.GetCount(ItemIds.AncientOakWood));
+            Assert.AreEqual(0, inv.GetCount(ItemIds.BlueCrystal));
+            Assert.AreEqual(50 - lanternRecipe.GoldCost, inv.Gold);
         }
     }
 }

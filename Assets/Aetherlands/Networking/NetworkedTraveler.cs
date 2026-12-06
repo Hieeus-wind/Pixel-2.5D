@@ -6,6 +6,19 @@ using UnityEngine;
 
 namespace Aetherlands.Networking
 {
+    public enum AdminWorldCommandKind : byte
+    {
+        None = 0,
+        BroadcastSystem = 1,
+        KickPlayer = 2,
+        MutePlayer = 3,
+        UnmutePlayer = 4,
+        ResetForestNodes = 5,
+        RespawnEnemies = 6,
+        ClearEncounterGrants = 7,
+        SetWeather = 8
+    }
+
     public struct SocialCommand : INetworkStruct
     {
         public int Kind;
@@ -47,15 +60,103 @@ namespace Aetherlands.Networking
         [Networked] public CharacterAppearanceNet NetworkAppearance { get; set; }
 
         public static event Action<NetworkedTraveler, string> OnAnyHeldItemChanged;
+        public static event Action<NetworkedTraveler, bool> OnPeerDownedChanged;
         public static CharacterAppearanceData LocalPreferredAppearance = CharacterAppearanceData.CreateDefaultTraveler();
 
         [Networked] public SocialCommand Request { get; private set; }
         [Networked] public int RequestSequence { get; private set; }
+
+        // Sequenced Forest Node harvest requests (replaces Fusion RPC; written ONLY by HasStateAuthority)
+        [Networked] public int ForestHarvestSeq { get; private set; }
+        [Networked] public int ForestHarvestSlot { get; private set; }
+        [Networked] public int ForestHarvestMaxCharges { get; private set; }
+
+        // Co-op Combat, Downed & Ally Revive state/requests (written ONLY by HasStateAuthority)
+        [Networked] public NetworkBool IsDowned { get; set; }
+        [Networked] public int CombatRequestSeq { get; private set; }
+        [Networked] public byte CombatEnemySlot { get; private set; }
+        [Networked] public short CombatDamage { get; private set; }
+        [Networked] public int CombatAttackId { get; private set; }
+        [Networked] public int ReviveRequestSeq { get; private set; }
+        [Networked] public int ReviveTargetPlayerId { get; private set; }
+
+        // Sequenced Admin world commands (written ONLY by HasStateAuthority)
+        [Networked] public int AdminCmdSeq { get; private set; }
+        [Networked] public byte AdminCmdKind { get; private set; }
+        [Networked] public int AdminTargetPlayerId { get; private set; }
+        [Networked] public NetworkString<_64> AdminArgText { get; private set; }
+
         public void Submit(SocialCommand command)
         {
-            if (!HasStateAuthority) return;
+            if (Object == null || !Object.IsValid || !HasStateAuthority) return;
             Request = command;
             RequestSequence++;
+        }
+
+        public bool RequestForestNodeHarvest(int slotIndex, int maxCharges)
+        {
+            if (Object == null || !Object.IsValid || !HasStateAuthority)
+            {
+                return false;
+            }
+
+            ForestHarvestSlot = slotIndex;
+            ForestHarvestMaxCharges = Mathf.Clamp(maxCharges, 1, 250);
+            ForestHarvestSeq++;
+            return true;
+        }
+
+        public void SetDowned(bool downed)
+        {
+            if (Object == null || !Object.IsValid || !HasStateAuthority)
+            {
+                return;
+            }
+
+            IsDowned = downed;
+        }
+
+        public bool SubmitCombatHit(byte enemySlot, short damage, int attackId)
+        {
+            if (Object == null || !Object.IsValid || !HasStateAuthority || damage <= 0)
+            {
+                return false;
+            }
+
+            CombatEnemySlot = enemySlot;
+            CombatDamage = damage;
+            CombatAttackId = attackId;
+            CombatRequestSeq++;
+            return true;
+        }
+
+        public bool SubmitAllyRevive(int targetPlayerId)
+        {
+            if (Object == null || !Object.IsValid || !HasStateAuthority || targetPlayerId <= 0)
+            {
+                return false;
+            }
+
+            ReviveTargetPlayerId = targetPlayerId;
+            ReviveRequestSeq++;
+            return true;
+        }
+
+        public void SubmitAdminCommand(AdminWorldCommandKind kind, int targetPlayerId = 0, string argText = null)
+        {
+            if (Object == null || !Object.IsValid || !HasStateAuthority || kind == AdminWorldCommandKind.None)
+            {
+                return;
+            }
+
+            string cleanArg = string.IsNullOrEmpty(argText)
+                ? string.Empty
+                : (argText.Length > 60 ? argText.Substring(0, 60) : argText);
+
+            AdminCmdKind = (byte)kind;
+            AdminTargetPlayerId = targetPlayerId;
+            AdminArgText = cleanArg;
+            AdminCmdSeq++;
         }
 
         private IFishingStateProvider _fishingProvider;
@@ -79,6 +180,9 @@ namespace Aetherlands.Networking
         private bool _heldItemInitialized;
         private ulong _lastRenderedAppearanceHash;
         private bool _appearanceInitialized;
+        private bool _lastRenderedIsDowned;
+        private bool _downedVisualInitialized;
+        private TravelerHeldItemView _heldItemView;
 
         private Vector3 _lastAuthorityPosition;
         private byte _lastAuthorityFacing;
@@ -133,6 +237,28 @@ namespace Aetherlands.Networking
 
             string sanitized = CoastalPlayerProfile.SanitizeDisplayName(rawName, CoastalPlayerProfile.LocalDisplayName);
             DisplayName = sanitized;
+        }
+
+        public void ForceSnapLocalPosition(Vector3 worldPos)
+        {
+            CacheComponents();
+            if (characterController != null)
+            {
+                bool wasEnabled = characterController.enabled;
+                characterController.enabled = false;
+                transform.position = worldPos;
+                characterController.enabled = wasEnabled;
+            }
+            else
+            {
+                transform.position = worldPos;
+            }
+
+            _lastAuthorityPosition = worldPos;
+            if (Object != null && Object.IsValid && Object.HasStateAuthority)
+            {
+                NetworkPosition = worldPos;
+            }
         }
 
         public void SetLocalLevel(int level)
@@ -208,6 +334,9 @@ namespace Aetherlands.Networking
             EnsureNameplate();
             RefreshNameplate(force: true);
             RefreshHeldItem(force: true);
+            _downedVisualInitialized = false;
+            _lastRenderedIsDowned = false;
+            RefreshDownedState(force: true);
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
@@ -216,6 +345,13 @@ namespace Aetherlands.Networking
             _heldItemInitialized = false;
             _lastRenderedHeldItemId = default;
             _lastRenderedHeldItemIdString = string.Empty;
+            _downedVisualInitialized = false;
+            _lastRenderedIsDowned = false;
+            if (view != null)
+            {
+                view.SetDownedState(false);
+            }
+            ApplyHeldItemDownedVisibility(false);
 
             if (_boundCamera != null && _boundCamera.target == transform && _previousCameraTarget != null)
             {
@@ -272,6 +408,7 @@ namespace Aetherlands.Networking
             RefreshNameplate(force: false);
             RefreshHeldItem(force: false);
             RefreshAppearance(force: false);
+            RefreshDownedState(force: false);
             UpdateNameplateBillboard();
 
             if (Object.HasStateAuthority)
@@ -346,6 +483,7 @@ namespace Aetherlands.Networking
             if (motor == null) motor = GetComponent<TravelerMotor>();
             if (view == null) view = GetComponent<TravelerView>();
             if (characterController == null) characterController = GetComponent<CharacterController>();
+            if (_heldItemView == null) _heldItemView = GetComponent<TravelerHeldItemView>();
             if (_fishingProvider == null) _fishingProvider = GetComponentInChildren<IFishingStateProvider>();
             if (_fishingReceiver == null) _fishingReceiver = GetComponentInChildren<IFishingStateReceiver>();
         }
@@ -371,6 +509,7 @@ namespace Aetherlands.Networking
             DisplayName = CoastalPlayerProfile.LocalDisplayName;
             NetworkLevel = Mathf.Max(1, _localLevel);
             NetworkHeldItemId = _localHeldItemId;
+            IsDowned = false;
             NetworkAppearance = CharacterAppearanceNet.FromData(LocalPreferredAppearance);
             RefreshAppearance(force: true);
 
@@ -539,6 +678,62 @@ namespace Aetherlands.Networking
             _heldItemInitialized = true;
             _lastRenderedHeldItemIdString = current.ToString();
             OnAnyHeldItemChanged?.Invoke(this, _lastRenderedHeldItemIdString);
+            if (_downedVisualInitialized && _lastRenderedIsDowned)
+            {
+                ApplyHeldItemDownedVisibility(true);
+            }
+        }
+
+        private void RefreshDownedState(bool force)
+        {
+            if (Object == null || !Object.IsValid)
+            {
+                return;
+            }
+
+            bool currentDowned = IsDowned;
+            if (!force && _downedVisualInitialized && currentDowned == _lastRenderedIsDowned)
+            {
+                return;
+            }
+
+            bool wasDowned = _downedVisualInitialized && _lastRenderedIsDowned;
+            _lastRenderedIsDowned = currentDowned;
+            _downedVisualInitialized = true;
+
+            if (view != null)
+            {
+                view.SetDownedState(currentDowned);
+                if (!force && wasDowned && !currentDowned)
+                {
+                    view.PlayReviveAnimation();
+                }
+            }
+
+            ApplyHeldItemDownedVisibility(currentDowned);
+
+            if (!force)
+            {
+                OnPeerDownedChanged?.Invoke(this, currentDowned);
+            }
+        }
+
+        private void ApplyHeldItemDownedVisibility(bool isDowned)
+        {
+            if (_heldItemView == null)
+            {
+                _heldItemView = GetComponent<TravelerHeldItemView>();
+            }
+
+            if (_heldItemView != null)
+            {
+                _heldItemView.enabled = !isDowned;
+                Transform heldChild = _heldItemView.transform.Find("HeldItem");
+                if (heldChild != null)
+                {
+                    heldChild.gameObject.SetActive(!isDowned);
+                }
+            }
         }
 
         private void UpdateNameplateBillboard()

@@ -1,0 +1,13 @@
+{
+  "name": "Aetherlands.Audio.EditTests",
+  "rootNamespace": "Aetherlands.Audio.Tests",
+  "references": [
+    "Aetherlands.Audio"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

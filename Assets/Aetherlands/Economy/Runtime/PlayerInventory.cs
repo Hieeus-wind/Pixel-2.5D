@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Aetherlands.Economy
@@ -21,8 +22,11 @@ namespace Aetherlands.Economy
         [SerializeField, Min(0)] private int trophySizeBonusGold = 10;
 
         private readonly InventoryModel _model = new InventoryModel();
+        private readonly EquipmentModel _equipment = new EquipmentModel();
         private ItemCatalog _runtimeFallbackCatalog;
         private bool _initialized;
+
+        public event Action OnEquipmentChanged;
 
         public InventoryModel Model
         {
@@ -30,6 +34,15 @@ namespace Aetherlands.Economy
             {
                 EnsureInitialized();
                 return _model;
+            }
+        }
+
+        public EquipmentModel Equipment
+        {
+            get
+            {
+                EnsureInitialized();
+                return _equipment;
             }
         }
 
@@ -49,6 +62,8 @@ namespace Aetherlands.Economy
 
         private void OnDestroy()
         {
+            _equipment.OnEquipmentChanged -= HandleEquipmentChanged;
+
             if (_runtimeFallbackCatalog != null)
             {
                 if (Application.isPlaying)
@@ -72,6 +87,8 @@ namespace Aetherlands.Economy
             }
 
             _initialized = true;
+            _equipment.OnEquipmentChanged -= HandleEquipmentChanged;
+            _equipment.OnEquipmentChanged += HandleEquipmentChanged;
 
             if (catalog == null && _runtimeFallbackCatalog == null)
             {
@@ -105,6 +122,7 @@ namespace Aetherlands.Economy
         public void GrantStarterKit()
         {
             _model.Clear();
+            _equipment.Clear();
             _model.SetSlot(0, ItemIds.FishingRod, 1);
             _model.SetSlot(1, ItemIds.CoastalBait, 5);
             _model.SetSlot(2, ItemIds.SeaShell, 3);
@@ -113,6 +131,42 @@ namespace Aetherlands.Economy
             {
                 _model.AddGold(startingGold);
             }
+        }
+
+        public bool TryCraft(CraftingRecipeDefinition recipe, out string reason)
+        {
+            return CraftingRules.TryCraft(Model, recipe, out reason, Catalog);
+        }
+
+        public bool TryCraftById(string recipeId, out string reason)
+        {
+            if (!CraftingCatalog.TryGetRecipe(recipeId, out CraftingRecipeDefinition recipe))
+            {
+                reason = "Unknown crafting recipe.";
+                return false;
+            }
+
+            return CraftingRules.TryCraft(Model, recipe, out reason, Catalog);
+        }
+
+        public bool TryEquipFromSlot(int slotIndex, out string reason)
+        {
+            return Equipment.TryEquipFromInventory(Model, slotIndex, out reason, Catalog);
+        }
+
+        public bool TryUnequip(EquipmentSlotType slot, out string reason)
+        {
+            return Equipment.TryUnequipToInventory(Model, slot, out reason, Catalog);
+        }
+
+        public GearStats GetTotalEquipmentStats()
+        {
+            return Equipment.GetTotalStats();
+        }
+
+        private void HandleEquipmentChanged()
+        {
+            OnEquipmentChanged?.Invoke();
         }
 
         public bool TryBuy(string itemId, int quantity, out int totalCost)

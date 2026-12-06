@@ -11,18 +11,20 @@ namespace Aetherlands.UI
     {
         static readonly string[] GameFontPriority =
         {
+            "Segoe UI",
             "Bahnschrift",
-            "Trebuchet MS",
-            "Consolas",
+            "Tahoma",
+            "Arial",
             "Verdana",
-            "Segoe UI"
+            "Trebuchet MS"
         };
 
         static readonly string[] MonoFontPriority =
         {
             "Consolas",
             "Cascadia Mono",
-            "Bahnschrift",
+            "Segoe UI",
+            "Tahoma",
             "Courier New"
         };
 

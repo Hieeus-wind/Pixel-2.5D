@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Aetherlands.AppFlow;
 using Aetherlands.Character;
+using Aetherlands.Coast;
 using Aetherlands.Persistence;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,12 +15,18 @@ namespace Aetherlands.UI
     /// </summary>
     public sealed class CharacterSceneController : MonoBehaviour
     {
-        static readonly string[] ColorTargetNames =
+        static readonly string[] ColorTargetNamesEn =
         {
             "Shirt / Tunic", "Hair Color", "Pants", "Boots", "Hat", "Accessory", "Eyes"
         };
 
-        static readonly string[] FacingLabels = { "South (Front)", "North (Back)", "East (Right)", "West (Left)" };
+        static readonly string[] ColorTargetNamesVi =
+        {
+            "Áo", "Màu Tóc", "Quần", "Giày", "Mũ", "Phụ Kiện", "Mắt"
+        };
+
+        static readonly string[] FacingLabelsEn = { "South (Front)", "North (Back)", "East (Right)", "West (Left)" };
+        static readonly string[] FacingLabelsVi = { "Nam (Trước)", "Bắc (Sau)", "Đông (Phải)", "Tây (Trái)" };
 
         CoastalUiSpriteBank sprites;
         AppSessionRoot session;
@@ -28,12 +35,37 @@ namespace Aetherlands.UI
         GameObject selectRoot;
         GameObject creatorRoot;
 
+        // Language toggle labels
+        Text selectLangToggleLabel;
+        Text creatorLangToggleLabel;
+
         // Character Select state
         readonly List<CharacterSlotData> loadedCharacters = new List<CharacterSlotData>();
         Transform selectGridParent;
+        Text selectTitleLabel;
         Text selectAccountHeader;
         Text selectFeedback;
+        GameObject changePasswordBtnObj;
+        Text changePasswordBtnLabel;
+        Text signOutBtnLabel;
+        Text enterLobbyBtnLabel;
         int selectedSlotIndex = -1;
+
+        // Change Password modal state
+        GameObject changePwdModalRoot;
+        Text changePwdTitleLabel;
+        Text changePwdNoticeText;
+        Text changePwdCurrentLabel;
+        Text changePwdNewLabel;
+        Text changePwdConfirmLabel;
+        InputField changePwdCurrentInput;
+        InputField changePwdNewInput;
+        InputField changePwdConfirmInput;
+        Text changePwdFeedback;
+        GameObject changePwdCancelBtnObj;
+        Text changePwdCancelBtnLabel;
+        Text changePwdSaveBtnLabel;
+        bool changePwdForced;
 
         // Stardew Creator state
         int creatingSlotIndex;
@@ -44,6 +76,29 @@ namespace Aetherlands.UI
         float previewWalkTimer;
         int colorTargetIndex;
         bool suppressSliderCallbacks;
+
+        Text creatorTitleLabel;
+        Text prevHdrLabel;
+        Text turnLeftBtnLabel;
+        Text idleBtnLabel;
+        Text walkBtnLabel;
+        Text turnRightBtnLabel;
+        Text randomizeBtnLabel;
+        Text travelerNameFieldLabel;
+        Text bodyTypeFieldLabel;
+        Text bodyABtnLabel;
+        Text bodyBBtnLabel;
+        Text skinToneFieldLabel;
+        Text hairFieldLabel;
+        Text eyeFieldLabel;
+        Text shirtFieldLabel;
+        Text pantsFieldLabel;
+        Text bootsFieldLabel;
+        Text hatFieldLabel;
+        Text accFieldLabel;
+        Text colorPartFieldLabel;
+        Text creatorBackBtnLabel;
+        Text creatorSaveBtnLabel;
 
         Image previewImage;
         Text previewStatusText;
@@ -85,6 +140,8 @@ namespace Aetherlands.UI
             font = CoastalUiFactory.ResolveFont();
 
             BuildCanvas();
+            GameLocalization.OnLanguageChanged += HandleLanguageChanged;
+            RefreshLocalizedTexts();
             ReloadCharacters();
 
             if (loadedCharacters.Count == 0)
@@ -95,12 +152,33 @@ namespace Aetherlands.UI
             {
                 ShowSelectView();
             }
+
+            if (session.CurrentAccount != null && !session.CurrentAccount.IsGuest && session.CurrentAccount.MustChangePassword)
+            {
+                OpenChangePasswordModal(true);
+            }
         }
 
         void OnDestroy()
         {
+            GameLocalization.OnLanguageChanged -= HandleLanguageChanged;
             liveDraftSprites?.Dispose();
             sprites?.Dispose();
+        }
+
+        void HandleLanguageChanged(GameLanguage _)
+        {
+            RefreshLocalizedTexts();
+            RefreshSelectAccountHeader();
+            RebuildSelectCards();
+            RefreshPreviewFrameOnly();
+            RefreshCreatorUiLabels();
+            if (changePwdModalRoot != null && changePwdModalRoot.activeSelf && changePwdNoticeText != null)
+            {
+                changePwdNoticeText.text = changePwdForced
+                    ? GameLocalization.T("An Admin required a password change before continuing.", "Quản trị viên yêu cầu đổi mật khẩu trước khi tiếp tục.")
+                    : GameLocalization.T("Enter your current password and choose a new password.", "Nhập mật khẩu hiện tại và chọn mật khẩu mới.");
+            }
         }
 
         void Update()
@@ -139,6 +217,7 @@ namespace Aetherlands.UI
 
             BuildSelectView(canvasGo.transform);
             BuildCreatorView(canvasGo.transform);
+            BuildChangePasswordModal(canvasGo.transform);
         }
 
         // =====================================================================
@@ -150,9 +229,17 @@ namespace Aetherlands.UI
             CoastalUiFactory.SetCenter(winRect, 1020f, 560f);
 
             AddTopClasp(selectRoot.transform);
-            var header = AddHeader(selectRoot.transform, "SELECT YOUR TRAVELER", false, null);
+            var header = AddHeader(selectRoot.transform, "SELECT YOUR TRAVELER", false, null, out selectTitleLabel);
+
+            CoastalUiFactory.CreateButton("LanguageToggleBtn", header.transform, sprites.SilverButton, font, GameLocalization.T("EN / VI", "VI / EN"), 11, CoastalUiPixelArt.InkOutline, GameLocalization.ToggleLanguage, out var sLangRect, out selectLangToggleLabel);
+            sLangRect.anchorMin = new Vector2(1f, 0.5f);
+            sLangRect.anchorMax = new Vector2(1f, 0.5f);
+            sLangRect.pivot = new Vector2(1f, 0.5f);
+            sLangRect.anchoredPosition = new Vector2(-10f, 0f);
+            sLangRect.sizeDelta = new Vector2(74f, 28f);
+
             selectAccountHeader = CoastalUiFactory.CreateText("AccountTag", header.transform, font, string.Empty, 12, CoastalUiPixelArt.MintFoam, TextAnchor.MiddleRight, FontStyle.Bold, false, true);
-            CoastalUiFactory.Stretch(selectAccountHeader.rectTransform, 16f, 2f, 18f, 2f);
+            CoastalUiFactory.Stretch(selectAccountHeader.rectTransform, 16f, 2f, 96f, 2f);
 
             var gridHost = CoastalUiFactory.CreatePanel("SlotsHost", selectRoot.transform, sprites.SlateInnerBox, Image.Type.Sliced, false, out var gridRect);
             gridRect.anchorMin = new Vector2(0f, 0f);
@@ -176,14 +263,22 @@ namespace Aetherlands.UI
             selectFeedback.rectTransform.anchoredPosition = new Vector2(20f, 22f);
             selectFeedback.rectTransform.sizeDelta = new Vector2(0f, 36f);
 
-            CoastalUiFactory.CreateButton("SignOutBtn", selectRoot.transform, sprites.SlateButton, font, "SIGN OUT", 13, CoastalUiPixelArt.SelectIceWhite, HandleSignOut, out var soRect, out _);
+            var chgPwdBtn = CoastalUiFactory.CreateButton("ChangePasswordBtn", selectRoot.transform, sprites.SilverButton, font, "CHANGE PASSWORD", 12, CoastalUiPixelArt.InkOutline, () => OpenChangePasswordModal(false), out var cpRect, out changePasswordBtnLabel);
+            changePasswordBtnObj = chgPwdBtn.gameObject;
+            cpRect.anchorMin = new Vector2(1f, 0f);
+            cpRect.anchorMax = new Vector2(1f, 0f);
+            cpRect.pivot = new Vector2(1f, 0f);
+            cpRect.anchoredPosition = new Vector2(-414f, 18f);
+            cpRect.sizeDelta = new Vector2(162f, 42f);
+
+            CoastalUiFactory.CreateButton("SignOutBtn", selectRoot.transform, sprites.SlateButton, font, "SIGN OUT", 13, CoastalUiPixelArt.SelectIceWhite, HandleSignOut, out var soRect, out signOutBtnLabel);
             soRect.anchorMin = new Vector2(1f, 0f);
             soRect.anchorMax = new Vector2(1f, 0f);
             soRect.pivot = new Vector2(1f, 0f);
             soRect.anchoredPosition = new Vector2(-264f, 18f);
             soRect.sizeDelta = new Vector2(140f, 42f);
 
-            CoastalUiFactory.CreateButton("EnterLobbyBtn", selectRoot.transform, sprites.TealButton, font, "CONTINUE TO LOBBY >", 13, CoastalUiPixelArt.SelectIceWhite, HandleEnterSelectedCharacter, out var goRect, out _);
+            CoastalUiFactory.CreateButton("EnterLobbyBtn", selectRoot.transform, sprites.TealButton, font, "CONTINUE TO LOBBY >", 13, CoastalUiPixelArt.SelectIceWhite, HandleEnterSelectedCharacter, out var goRect, out enterLobbyBtnLabel);
             goRect.anchorMin = new Vector2(1f, 0f);
             goRect.anchorMax = new Vector2(1f, 0f);
             goRect.pivot = new Vector2(1f, 0f);
@@ -202,9 +297,11 @@ namespace Aetherlands.UI
                     loadedCharacters.Add(list[i]);
                 }
 
-                if (selectAccountHeader != null)
+                RefreshSelectAccountHeader();
+
+                if (changePasswordBtnObj != null)
                 {
-                    selectAccountHeader.text = $"Account: {session.CurrentAccount.Username}";
+                    changePasswordBtnObj.SetActive(!session.CurrentAccount.IsGuest);
                 }
             }
 
@@ -214,6 +311,13 @@ namespace Aetherlands.UI
             }
 
             RebuildSelectCards();
+        }
+
+        void RefreshSelectAccountHeader()
+        {
+            if (selectAccountHeader == null || session == null || session.CurrentAccount == null) return;
+            string roleTag = session.IsCurrentUserAdmin ? " [ADMIN]" : string.Empty;
+            selectAccountHeader.text = GameLocalization.TF("Account: {0}{1}", "Tài khoản: {0}{1}", session.CurrentAccount.Username, roleTag);
         }
 
         CharacterSlotData FindCharacterAtSlot(int slotIdx)
@@ -256,7 +360,7 @@ namespace Aetherlands.UI
 
                 if (data == null)
                 {
-                    var emptyLbl = CoastalUiFactory.CreateText("EmptyLbl", card.transform, font, $"SLOT {slot + 1}\n\n+ CREATE NEW\nTRAVELER", 14, CoastalUiPixelArt.MutedText, TextAnchor.MiddleCenter, FontStyle.Bold, false, true);
+                    var emptyLbl = CoastalUiFactory.CreateText("EmptyLbl", card.transform, font, GameLocalization.TF("SLOT {0}\n\n+ CREATE NEW\nTRAVELER", "Ô {0}\n\n+ TẠO NHÂN VẬT\nMỚI", slot + 1), 14, CoastalUiPixelArt.MutedText, TextAnchor.MiddleCenter, FontStyle.Bold, false, true);
                     CoastalUiFactory.Stretch(emptyLbl.rectTransform, 10f, 10f, 10f, 10f);
                 }
                 else
@@ -275,13 +379,14 @@ namespace Aetherlands.UI
                     nameLbl.rectTransform.offsetMin = new Vector2(6f, 0f);
                     nameLbl.rectTransform.offsetMax = new Vector2(-6f, 0f);
 
-                    var zoneLbl = CoastalUiFactory.CreateText("Zone", card.transform, font, ZoneRegistry.ResolveDisplayName(data.LastZoneId), 11, CoastalUiPixelArt.MintFoam, TextAnchor.MiddleCenter, FontStyle.Normal, false, true);
+                    string zoneDisplay = GameLocalization.GetZoneName(data.LastZoneId, ZoneRegistry.ResolveDisplayName(data.LastZoneId));
+                    var zoneLbl = CoastalUiFactory.CreateText("Zone", card.transform, font, zoneDisplay, 11, CoastalUiPixelArt.MintFoam, TextAnchor.MiddleCenter, FontStyle.Normal, false, true);
                     zoneLbl.rectTransform.anchorMin = new Vector2(0f, 0.10f);
                     zoneLbl.rectTransform.anchorMax = new Vector2(1f, 0.17f);
                     zoneLbl.rectTransform.offsetMin = Vector2.zero;
                     zoneLbl.rectTransform.offsetMax = Vector2.zero;
 
-                    CoastalUiFactory.CreateButton("DeleteBtn", card.transform, sprites.CoralButton, font, "DELETE", 10, CoastalUiPixelArt.SelectIceWhite, () => DeleteCharacter(data), out var delRect, out _);
+                    CoastalUiFactory.CreateButton("DeleteBtn", card.transform, sprites.CoralButton, font, GameLocalization.T("DELETE", "XÓA"), 10, CoastalUiPixelArt.SelectIceWhite, () => DeleteCharacter(data), out var delRect, out _);
                     delRect.anchorMin = new Vector2(0.18f, 0.02f);
                     delRect.anchorMax = new Vector2(0.82f, 0.09f);
                     delRect.offsetMin = Vector2.zero;
@@ -295,7 +400,7 @@ namespace Aetherlands.UI
             if (session == null || session.CurrentAccount == null || data == null) return;
             session.SaveService.DeleteCharacter(session.CurrentAccount.AccountId, data.CharacterId);
             ReloadCharacters();
-            if (selectFeedback != null) selectFeedback.text = $"Deleted '{data.DisplayName}'.";
+            if (selectFeedback != null) selectFeedback.text = GameLocalization.TF("Deleted '{0}'.", "Đã xóa '{0}'.", data.DisplayName);
         }
 
         void HandleEnterSelectedCharacter()
@@ -303,19 +408,158 @@ namespace Aetherlands.UI
             var chosen = FindCharacterAtSlot(selectedSlotIndex);
             if (chosen == null)
             {
-                if (selectFeedback != null) selectFeedback.text = "Please select or create a traveler first.";
+                if (selectFeedback != null) selectFeedback.text = GameLocalization.T("Please select or create a traveler first.", "Vui lòng chọn hoặc tạo nhân vật trước.");
                 return;
             }
 
             session.SetActiveCharacter(chosen);
-            session.Transitions.LoadSceneSimple(AppSceneNames.ServerLobby, $"Entering Server Lobby as {chosen.DisplayName}...");
+            session.Transitions.LoadSceneSimple(AppSceneNames.ServerLobby, GameLocalization.TF("Entering Server Lobby as {0}...", "Đang vào Sảnh Máy Chủ với {0}...", chosen.DisplayName));
         }
 
         void HandleSignOut()
         {
             session.AuthService?.Logout();
             session.SetActiveCharacter(null);
-            session.Transitions.LoadSceneSimple(AppSceneNames.Auth, "Signing out...");
+            session.Transitions.LoadSceneSimple(AppSceneNames.Auth, GameLocalization.T("Signing out...", "Đang đăng xuất..."));
+        }
+
+        void BuildChangePasswordModal(Transform parent)
+        {
+            changePwdModalRoot = CoastalUiFactory.CreatePanel("ChangePasswordModalBackdrop", parent, sprites.SolidWhite, Image.Type.Simple, true, out var bgRect);
+            changePwdModalRoot.GetComponent<Image>().color = CoastalUiPixelArt.DimBackdrop;
+            CoastalUiFactory.Stretch(bgRect, 0f, 0f, 0f, 0f);
+
+            var modal = CoastalUiFactory.CreatePanel("ChangePasswordModal", changePwdModalRoot.transform, sprites.SilverPanel, Image.Type.Sliced, true, out var mRect);
+            CoastalUiFactory.SetCenter(mRect, 460f, 366f);
+
+            AddTopClasp(modal.transform);
+            AddHeader(modal.transform, "CHANGE PASSWORD", false, null, out changePwdTitleLabel);
+
+            var card = CoastalUiFactory.CreatePanel("ChangePwdCard", modal.transform, sprites.SlateInnerBox, Image.Type.Sliced, false, out var cRect);
+            cRect.anchorMin = new Vector2(0f, 0f);
+            cRect.anchorMax = new Vector2(1f, 1f);
+            cRect.offsetMin = new Vector2(16f, 16f);
+            cRect.offsetMax = new Vector2(-16f, -62f);
+
+            changePwdNoticeText = CoastalUiFactory.CreateText("Notice", card.transform, font, "Update your account password.", 12, CoastalUiPixelArt.MutedText, TextAnchor.MiddleLeft, FontStyle.Normal, false, false);
+            changePwdNoticeText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            changePwdNoticeText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            changePwdNoticeText.rectTransform.pivot = new Vector2(0.5f, 1f);
+            changePwdNoticeText.rectTransform.anchoredPosition = new Vector2(0f, -10f);
+            changePwdNoticeText.rectTransform.sizeDelta = new Vector2(-28f, 20f);
+
+            changePwdCurrentLabel = CreatePositionedLabel(card.transform, "CURRENT PASSWORD", 14f, -36f, 240f);
+            changePwdCurrentInput = CoastalUiFactory.CreateInputField("CurrentPasswordInput", card.transform, sprites.InputFieldBg, font, "Enter current password...", string.Empty, 13, 64, out var curRect);
+            changePwdCurrentInput.contentType = InputField.ContentType.Password;
+            curRect.anchorMin = new Vector2(0f, 1f);
+            curRect.anchorMax = new Vector2(1f, 1f);
+            curRect.pivot = new Vector2(0.5f, 1f);
+            curRect.anchoredPosition = new Vector2(0f, -54f);
+            curRect.sizeDelta = new Vector2(-28f, 34f);
+
+            changePwdNewLabel = CreatePositionedLabel(card.transform, "NEW PASSWORD", 14f, -96f, 240f);
+            changePwdNewInput = CoastalUiFactory.CreateInputField("NewPasswordInput", card.transform, sprites.InputFieldBg, font, "Enter new password (min 4 chars)...", string.Empty, 13, 64, out var newRect);
+            changePwdNewInput.contentType = InputField.ContentType.Password;
+            newRect.anchorMin = new Vector2(0f, 1f);
+            newRect.anchorMax = new Vector2(1f, 1f);
+            newRect.pivot = new Vector2(0.5f, 1f);
+            newRect.anchoredPosition = new Vector2(0f, -114f);
+            newRect.sizeDelta = new Vector2(-28f, 34f);
+
+            changePwdConfirmLabel = CreatePositionedLabel(card.transform, "CONFIRM NEW PASSWORD", 14f, -156f, 240f);
+            changePwdConfirmInput = CoastalUiFactory.CreateInputField("ConfirmNewPasswordInput", card.transform, sprites.InputFieldBg, font, "Re-enter new password...", string.Empty, 13, 64, out var cfmRect);
+            changePwdConfirmInput.contentType = InputField.ContentType.Password;
+            cfmRect.anchorMin = new Vector2(0f, 1f);
+            cfmRect.anchorMax = new Vector2(1f, 1f);
+            cfmRect.pivot = new Vector2(0.5f, 1f);
+            cfmRect.anchoredPosition = new Vector2(0f, -174f);
+            cfmRect.sizeDelta = new Vector2(-28f, 34f);
+
+            changePwdFeedback = CoastalUiFactory.CreateText("ChangePwdFeedback", card.transform, font, string.Empty, 12, CoastalUiPixelArt.CoralLight, TextAnchor.MiddleLeft, FontStyle.Bold, false, true);
+            changePwdFeedback.rectTransform.anchorMin = new Vector2(0f, 0f);
+            changePwdFeedback.rectTransform.anchorMax = new Vector2(1f, 0f);
+            changePwdFeedback.rectTransform.pivot = new Vector2(0.5f, 0f);
+            changePwdFeedback.rectTransform.anchoredPosition = new Vector2(0f, 56f);
+            changePwdFeedback.rectTransform.sizeDelta = new Vector2(-28f, 22f);
+
+            var cancelBtn = CoastalUiFactory.CreateButton("ChangePwdCancelBtn", card.transform, sprites.SlateButton, font, "CANCEL", 12, CoastalUiPixelArt.SelectIceWhite, CloseChangePasswordModal, out var canRect, out changePwdCancelBtnLabel);
+            changePwdCancelBtnObj = cancelBtn.gameObject;
+            canRect.anchorMin = new Vector2(0f, 0f);
+            canRect.anchorMax = new Vector2(0.46f, 0f);
+            canRect.pivot = new Vector2(0f, 0f);
+            canRect.anchoredPosition = new Vector2(14f, 12f);
+            canRect.sizeDelta = new Vector2(-18f, 38f);
+
+            CoastalUiFactory.CreateButton("ChangePwdSaveBtn", card.transform, sprites.TealButton, font, "UPDATE PASSWORD", 12, CoastalUiPixelArt.SelectIceWhite, HandleChangePasswordSubmit, out var savRect, out changePwdSaveBtnLabel);
+            savRect.anchorMin = new Vector2(0.50f, 0f);
+            savRect.anchorMax = new Vector2(1f, 0f);
+            savRect.pivot = new Vector2(1f, 0f);
+            savRect.anchoredPosition = new Vector2(-14f, 12f);
+            savRect.sizeDelta = new Vector2(-18f, 38f);
+
+            changePwdModalRoot.SetActive(false);
+        }
+
+        void OpenChangePasswordModal(bool forced)
+        {
+            if (session == null || session.CurrentAccount == null || session.CurrentAccount.IsGuest) return;
+            changePwdForced = forced;
+            if (changePwdCurrentInput != null) changePwdCurrentInput.text = string.Empty;
+            if (changePwdNewInput != null) changePwdNewInput.text = string.Empty;
+            if (changePwdConfirmInput != null) changePwdConfirmInput.text = string.Empty;
+            if (changePwdFeedback != null) changePwdFeedback.text = string.Empty;
+            if (changePwdNoticeText != null)
+            {
+                changePwdNoticeText.text = forced
+                    ? GameLocalization.T("An Admin required a password change before continuing.", "Quản trị viên yêu cầu đổi mật khẩu trước khi tiếp tục.")
+                    : GameLocalization.T("Enter your current password and choose a new password.", "Nhập mật khẩu hiện tại và chọn mật khẩu mới.");
+                changePwdNoticeText.color = forced ? CoastalUiPixelArt.Gold : CoastalUiPixelArt.MutedText;
+            }
+            if (changePwdCancelBtnObj != null) changePwdCancelBtnObj.SetActive(!forced);
+            if (changePwdModalRoot != null) changePwdModalRoot.SetActive(true);
+        }
+
+        void CloseChangePasswordModal()
+        {
+            if (changePwdForced) return;
+            if (changePwdModalRoot != null) changePwdModalRoot.SetActive(false);
+        }
+
+        void HandleChangePasswordSubmit()
+        {
+            if (session == null || session.CurrentAccount == null || session.AuthService == null) return;
+            string currentPass = changePwdCurrentInput != null ? changePwdCurrentInput.text : string.Empty;
+            string newPass = changePwdNewInput != null ? changePwdNewInput.text : string.Empty;
+            string confirm = changePwdConfirmInput != null ? changePwdConfirmInput.text : string.Empty;
+
+            if (!string.Equals(newPass, confirm, StringComparison.Ordinal))
+            {
+                if (changePwdFeedback != null)
+                {
+                    changePwdFeedback.text = GameLocalization.T("New passwords do not match.", "Mật khẩu mới không khớp.");
+                    changePwdFeedback.color = CoastalUiPixelArt.CoralLight;
+                }
+                return;
+            }
+
+            var res = session.AuthService.ChangePassword(session.CurrentAccount.AccountId, currentPass, newPass);
+            if (!res.Success)
+            {
+                if (changePwdFeedback != null)
+                {
+                    changePwdFeedback.text = res.Message;
+                    changePwdFeedback.color = CoastalUiPixelArt.CoralLight;
+                }
+                return;
+            }
+
+            changePwdForced = false;
+            if (changePwdModalRoot != null) changePwdModalRoot.SetActive(false);
+            if (selectFeedback != null)
+            {
+                selectFeedback.text = GameLocalization.T("Password updated successfully.", "Cập nhật mật khẩu thành công.");
+                selectFeedback.color = CoastalUiPixelArt.MintFoam;
+            }
         }
 
         // =====================================================================
@@ -327,7 +571,14 @@ namespace Aetherlands.UI
             CoastalUiFactory.SetCenter(winRect, 1080f, 624f);
 
             AddTopClasp(creatorRoot.transform);
-            AddHeader(creatorRoot.transform, "CREATE TRAVELER", true, HandleCreatorBack);
+            var creatorHeader = AddHeader(creatorRoot.transform, "CREATE TRAVELER", true, HandleCreatorBack, out creatorTitleLabel);
+
+            CoastalUiFactory.CreateButton("LanguageToggleBtn", creatorHeader.transform, sprites.SilverButton, font, GameLocalization.T("EN / VI", "VI / EN"), 11, CoastalUiPixelArt.InkOutline, GameLocalization.ToggleLanguage, out var cLangRect, out creatorLangToggleLabel);
+            cLangRect.anchorMin = new Vector2(1f, 0.5f);
+            cLangRect.anchorMax = new Vector2(1f, 0.5f);
+            cLangRect.pivot = new Vector2(1f, 0.5f);
+            cLangRect.anchoredPosition = new Vector2(-46f, 0f);
+            cLangRect.sizeDelta = new Vector2(74f, 28f);
 
             // LEFT PANE: LIVE PREVIEW STAGE
             var leftPane = CoastalUiFactory.CreatePanel("LeftPreviewPane", creatorRoot.transform, sprites.SlateInnerBox, Image.Type.Sliced, false, out var leftRect);
@@ -336,12 +587,12 @@ namespace Aetherlands.UI
             leftRect.offsetMin = new Vector2(18f, 18f);
             leftRect.offsetMax = new Vector2(368f, -66f);
 
-            var prevHdr = CoastalUiFactory.CreateText("PrevHdr", leftPane.transform, font, "TRAVELER PREVIEW", 13, CoastalUiPixelArt.SilverHighlight, TextAnchor.MiddleCenter, FontStyle.Bold, false, true);
-            prevHdr.rectTransform.anchorMin = new Vector2(0f, 1f);
-            prevHdr.rectTransform.anchorMax = new Vector2(1f, 1f);
-            prevHdr.rectTransform.pivot = new Vector2(0.5f, 1f);
-            prevHdr.rectTransform.anchoredPosition = new Vector2(0f, -10f);
-            prevHdr.rectTransform.sizeDelta = new Vector2(-16f, 24f);
+            prevHdrLabel = CoastalUiFactory.CreateText("PrevHdr", leftPane.transform, font, "TRAVELER PREVIEW", 13, CoastalUiPixelArt.SilverHighlight, TextAnchor.MiddleCenter, FontStyle.Bold, false, true);
+            prevHdrLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
+            prevHdrLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
+            prevHdrLabel.rectTransform.pivot = new Vector2(0.5f, 1f);
+            prevHdrLabel.rectTransform.anchoredPosition = new Vector2(0f, -10f);
+            prevHdrLabel.rectTransform.sizeDelta = new Vector2(-16f, 24f);
 
             var stage = CoastalUiFactory.CreatePanel("PreviewStage", leftPane.transform, sprites.RecessedSlot, Image.Type.Sliced, false, out var stageRect);
             stageRect.anchorMin = new Vector2(0f, 1f);
@@ -368,13 +619,13 @@ namespace Aetherlands.UI
 
             // Turn / Idle / Walk row
             float btnY = -340f;
-            CreateSmallBtn(leftPane.transform, "< TURN", 16f, btnY, 72f, 34f, sprites.SlateButton, () => RotatePreview(-1));
-            idleBtnImg = CreateSmallBtn(leftPane.transform, "IDLE", 96f, btnY, 72f, 34f, sprites.TealButton, () => SetPreviewWalk(false)).GetComponent<Image>();
-            walkBtnImg = CreateSmallBtn(leftPane.transform, "WALK", 176f, btnY, 72f, 34f, sprites.SlateButton, () => SetPreviewWalk(true)).GetComponent<Image>();
-            CreateSmallBtn(leftPane.transform, "TURN >", 256f, btnY, 76f, 34f, sprites.SlateButton, () => RotatePreview(1));
+            CreateSmallBtn(leftPane.transform, "< TURN", 16f, btnY, 72f, 34f, sprites.SlateButton, () => RotatePreview(-1), out turnLeftBtnLabel);
+            idleBtnImg = CreateSmallBtn(leftPane.transform, "IDLE", 96f, btnY, 72f, 34f, sprites.TealButton, () => SetPreviewWalk(false), out idleBtnLabel).GetComponent<Image>();
+            walkBtnImg = CreateSmallBtn(leftPane.transform, "WALK", 176f, btnY, 72f, 34f, sprites.SlateButton, () => SetPreviewWalk(true), out walkBtnLabel).GetComponent<Image>();
+            CreateSmallBtn(leftPane.transform, "TURN >", 256f, btnY, 76f, 34f, sprites.SlateButton, () => RotatePreview(1), out turnRightBtnLabel);
 
             // Randomize button
-            var rndBtn = CoastalUiFactory.CreateButton("RandomizeBtn", leftPane.transform, sprites.SilverButton, font, "RANDOMIZE LOOK", 13, CoastalUiPixelArt.SelectIceWhite, HandleRandomize, out var rndRect, out _);
+            var rndBtn = CoastalUiFactory.CreateButton("RandomizeBtn", leftPane.transform, sprites.SilverButton, font, "RANDOMIZE LOOK", 13, CoastalUiPixelArt.SelectIceWhite, HandleRandomize, out var rndRect, out randomizeBtnLabel);
             rndRect.anchorMin = new Vector2(0f, 1f);
             rndRect.anchorMax = new Vector2(1f, 1f);
             rndRect.pivot = new Vector2(0.5f, 1f);
@@ -396,7 +647,7 @@ namespace Aetherlands.UI
             rightRect.offsetMax = new Vector2(-18f, -66f);
 
             // Row 1: Name + Body Type
-            CreatePositionedLabel(rightPane.transform, "TRAVELER NAME", 18f, -12f, 220f);
+            travelerNameFieldLabel = CreatePositionedLabel(rightPane.transform, "TRAVELER NAME", 18f, -12f, 220f);
             creatorNameInput = CoastalUiFactory.CreateInputField("CreatorNameInput", rightPane.transform, sprites.InputFieldBg, font, "Enter name (2-16 chars)...", "Aria", 13, 16, out var nRect);
             nRect.anchorMin = new Vector2(0f, 1f);
             nRect.anchorMax = new Vector2(0f, 1f);
@@ -404,12 +655,12 @@ namespace Aetherlands.UI
             nRect.anchoredPosition = new Vector2(18f, -32f);
             nRect.sizeDelta = new Vector2(340f, 34f);
 
-            CreatePositionedLabel(rightPane.transform, "BODY TYPE", 380f, -12f, 200f);
-            bodyABtnImg = CreateSmallBtn(rightPane.transform, "Standard", 380f, -32f, 132f, 34f, sprites.TealButton, () => SetBodyType(0)).GetComponent<Image>();
-            bodyBBtnImg = CreateSmallBtn(rightPane.transform, "Slim", 522f, -32f, 132f, 34f, sprites.SlateButton, () => SetBodyType(1)).GetComponent<Image>();
+            bodyTypeFieldLabel = CreatePositionedLabel(rightPane.transform, "BODY TYPE", 380f, -12f, 200f);
+            bodyABtnImg = CreateSmallBtn(rightPane.transform, "Standard", 380f, -32f, 132f, 34f, sprites.TealButton, () => SetBodyType(0), out bodyABtnLabel).GetComponent<Image>();
+            bodyBBtnImg = CreateSmallBtn(rightPane.transform, "Slim", 522f, -32f, 132f, 34f, sprites.SlateButton, () => SetBodyType(1), out bodyBBtnLabel).GetComponent<Image>();
 
             // Row 2: Skin Tone Swatches (10)
-            CreatePositionedLabel(rightPane.transform, "SKIN TONE", 18f, -78f, 100f);
+            skinToneFieldLabel = CreatePositionedLabel(rightPane.transform, "SKIN TONE", 18f, -78f, 100f);
             for (int i = 0; i < CharacterAppearanceData.SkinToneCount; i++)
             {
                 int captured = i;
@@ -428,14 +679,14 @@ namespace Aetherlands.UI
             }
 
             // Rows 3..6: 2x4 Style Selectors
-            hairValueText  = CreatePartSelector(rightPane.transform, "HAIR STYLE", 18f, -114f, () => StepPart(0, -1), () => StepPart(0, 1));
-            eyeValueText   = CreatePartSelector(rightPane.transform, "EYE STYLE", 346f, -114f, () => StepPart(1, -1), () => StepPart(1, 1));
-            shirtValueText = CreatePartSelector(rightPane.transform, "SHIRT", 18f, -166f, () => StepPart(2, -1), () => StepPart(2, 1));
-            pantsValueText = CreatePartSelector(rightPane.transform, "PANTS", 346f, -166f, () => StepPart(3, -1), () => StepPart(3, 1));
-            bootsValueText = CreatePartSelector(rightPane.transform, "BOOTS", 18f, -218f, () => StepPart(4, -1), () => StepPart(4, 1));
-            hatValueText   = CreatePartSelector(rightPane.transform, "HAT", 346f, -218f, () => StepPart(5, -1), () => StepPart(5, 1));
-            accValueText   = CreatePartSelector(rightPane.transform, "ACCESSORY", 18f, -270f, () => StepPart(6, -1), () => StepPart(6, 1));
-            colorTargetText = CreatePartSelector(rightPane.transform, "COLOR PART", 346f, -270f, () => StepColorTarget(-1), () => StepColorTarget(1));
+            hairValueText   = CreatePartSelector(rightPane.transform, "HAIR STYLE", 18f, -114f, () => StepPart(0, -1), () => StepPart(0, 1), out hairFieldLabel);
+            eyeValueText    = CreatePartSelector(rightPane.transform, "EYE STYLE", 346f, -114f, () => StepPart(1, -1), () => StepPart(1, 1), out eyeFieldLabel);
+            shirtValueText  = CreatePartSelector(rightPane.transform, "SHIRT", 18f, -166f, () => StepPart(2, -1), () => StepPart(2, 1), out shirtFieldLabel);
+            pantsValueText  = CreatePartSelector(rightPane.transform, "PANTS", 346f, -166f, () => StepPart(3, -1), () => StepPart(3, 1), out pantsFieldLabel);
+            bootsValueText  = CreatePartSelector(rightPane.transform, "BOOTS", 18f, -218f, () => StepPart(4, -1), () => StepPart(4, 1), out bootsFieldLabel);
+            hatValueText    = CreatePartSelector(rightPane.transform, "HAT", 346f, -218f, () => StepPart(5, -1), () => StepPart(5, 1), out hatFieldLabel);
+            accValueText    = CreatePartSelector(rightPane.transform, "ACCESSORY", 18f, -270f, () => StepPart(6, -1), () => StepPart(6, 1), out accFieldLabel);
+            colorTargetText = CreatePartSelector(rightPane.transform, "COLOR PART", 346f, -270f, () => StepColorTarget(-1), () => StepColorTarget(1), out colorPartFieldLabel);
 
             // Row 7: Stardew Color Picker (Quick Presets + H/S/B Sliders)
             var colorBox = CoastalUiFactory.CreatePanel("ColorPickerBox", rightPane.transform, sprites.RecessedSlot, Image.Type.Sliced, false, out var cBoxRect);
@@ -477,14 +728,14 @@ namespace Aetherlands.UI
             creatorFeedback.rectTransform.anchoredPosition = new Vector2(0f, 52f);
             creatorFeedback.rectTransform.sizeDelta = new Vector2(-36f, 22f);
 
-            CoastalUiFactory.CreateButton("BackBtn", rightPane.transform, sprites.SlateButton, font, "< BACK", 13, CoastalUiPixelArt.SelectIceWhite, HandleCreatorBack, out var backRect, out _);
+            CoastalUiFactory.CreateButton("BackBtn", rightPane.transform, sprites.SlateButton, font, "< BACK", 13, CoastalUiPixelArt.SelectIceWhite, HandleCreatorBack, out var backRect, out creatorBackBtnLabel);
             backRect.anchorMin = new Vector2(0f, 0f);
             backRect.anchorMax = new Vector2(0f, 0f);
             backRect.pivot = new Vector2(0f, 0f);
             backRect.anchoredPosition = new Vector2(18f, 12f);
             backRect.sizeDelta = new Vector2(160f, 38f);
 
-            CoastalUiFactory.CreateButton("CreateSaveBtn", rightPane.transform, sprites.TealButton, font, "CREATE TRAVELER", 14, CoastalUiPixelArt.SelectIceWhite, HandleSaveCreatedCharacter, out var saveRect, out _);
+            CoastalUiFactory.CreateButton("CreateSaveBtn", rightPane.transform, sprites.TealButton, font, "CREATE TRAVELER", 14, CoastalUiPixelArt.SelectIceWhite, HandleSaveCreatedCharacter, out var saveRect, out creatorSaveBtnLabel);
             saveRect.anchorMin = new Vector2(1f, 0f);
             saveRect.anchorMax = new Vector2(1f, 0f);
             saveRect.pivot = new Vector2(1f, 0f);
@@ -550,10 +801,10 @@ namespace Aetherlands.UI
             return slider;
         }
 
-        Text CreatePartSelector(Transform parent, string title, float x, float y, Action onPrev, Action onNext)
+        Text CreatePartSelector(Transform parent, string title, float x, float y, Action onPrev, Action onNext, out Text headerLabel)
         {
-            CreatePositionedLabel(parent, title, x, y, 220f);
-            CreateSmallBtn(parent, "<", x, y - 18f, 34f, 30f, sprites.SlateButton, onPrev);
+            headerLabel = CreatePositionedLabel(parent, title, x, y, 220f);
+            CreateSmallBtn(parent, "<", x, y - 18f, 34f, 30f, sprites.SlateButton, onPrev, out _);
 
             var box = CoastalUiFactory.CreatePanel(title + "_Box", parent, sprites.RecessedSlot, Image.Type.Sliced, false, out var bRect);
             bRect.anchorMin = new Vector2(0f, 1f);
@@ -565,13 +816,13 @@ namespace Aetherlands.UI
             var valTxt = CoastalUiFactory.CreateText(title + "_Val", box.transform, font, string.Empty, 12, CoastalUiPixelArt.SelectIceWhite, TextAnchor.MiddleCenter, FontStyle.Bold, false, true);
             CoastalUiFactory.Stretch(valTxt.rectTransform, 4f, 2f, 4f, 2f);
 
-            CreateSmallBtn(parent, ">", x + 270f, y - 18f, 34f, 30f, sprites.SlateButton, onNext);
+            CreateSmallBtn(parent, ">", x + 270f, y - 18f, 34f, 30f, sprites.SlateButton, onNext, out _);
             return valTxt;
         }
 
-        Button CreateSmallBtn(Transform parent, string text, float x, float y, float w, float h, Sprite sprite, Action onClick)
+        Button CreateSmallBtn(Transform parent, string text, float x, float y, float w, float h, Sprite sprite, Action onClick, out Text labelText)
         {
-            var btn = CoastalUiFactory.CreateButton("Btn_" + text, parent, sprite, font, text, 12, CoastalUiPixelArt.SelectIceWhite, onClick, out var r, out _);
+            var btn = CoastalUiFactory.CreateButton("Btn_" + text, parent, sprite, font, text, 12, CoastalUiPixelArt.SelectIceWhite, onClick, out var r, out labelText);
             r.anchorMin = new Vector2(0f, 1f);
             r.anchorMax = new Vector2(0f, 1f);
             r.pivot = new Vector2(0f, 1f);
@@ -580,7 +831,7 @@ namespace Aetherlands.UI
             return btn;
         }
 
-        void CreatePositionedLabel(Transform parent, string text, float x, float y, float w)
+        Text CreatePositionedLabel(Transform parent, string text, float x, float y, float w)
         {
             var lbl = CoastalUiFactory.CreateText("Lbl_" + text, parent, font, text, 11, CoastalUiPixelArt.MutedText, TextAnchor.MiddleLeft, FontStyle.Bold, false, true);
             lbl.rectTransform.anchorMin = new Vector2(0f, 1f);
@@ -588,6 +839,7 @@ namespace Aetherlands.UI
             lbl.rectTransform.pivot = new Vector2(0f, 1f);
             lbl.rectTransform.anchoredPosition = new Vector2(x, y);
             lbl.rectTransform.sizeDelta = new Vector2(w, 16f);
+            return lbl;
         }
 
         void AddTopClasp(Transform window)
@@ -601,7 +853,7 @@ namespace Aetherlands.UI
             r.sizeDelta = new Vector2(26f, 26f);
         }
 
-        GameObject AddHeader(Transform window, string titleText, bool showClose, Action onClose)
+        GameObject AddHeader(Transform window, string titleText, bool showClose, Action onClose, out Text titleLabel)
         {
             var header = CoastalUiFactory.CreatePanel("Header", window, sprites.SilverHeader, Image.Type.Sliced, false, out var hRect);
             hRect.anchorMin = new Vector2(0f, 1f);
@@ -610,8 +862,8 @@ namespace Aetherlands.UI
             hRect.anchoredPosition = new Vector2(0f, -12f);
             hRect.sizeDelta = new Vector2(-24f, 44f);
 
-            var title = CoastalUiFactory.CreateText("Title", header.transform, font, titleText, 19, CoastalUiPixelArt.SelectIceWhite, TextAnchor.MiddleLeft, FontStyle.Bold, false, true);
-            CoastalUiFactory.Stretch(title.rectTransform, 16f, 2f, 48f, 2f);
+            titleLabel = CoastalUiFactory.CreateText("Title", header.transform, font, titleText, 19, CoastalUiPixelArt.SelectIceWhite, TextAnchor.MiddleLeft, FontStyle.Bold, false, true);
+            CoastalUiFactory.Stretch(titleLabel.rectTransform, 16f, 2f, 130f, 2f);
 
             if (showClose)
             {
@@ -624,6 +876,75 @@ namespace Aetherlands.UI
             }
 
             return header;
+        }
+
+        static void SetPlaceholder(InputField field, string text)
+        {
+            if (field != null && field.placeholder is Text ph)
+            {
+                ph.text = text;
+            }
+        }
+
+        static string GetColorTargetName(int index)
+        {
+            string[] arr = GameLocalization.IsVietnamese ? ColorTargetNamesVi : ColorTargetNamesEn;
+            return index >= 0 && index < arr.Length ? arr[index] : string.Empty;
+        }
+
+        static string GetFacingLabel(int index)
+        {
+            string[] arr = GameLocalization.IsVietnamese ? FacingLabelsVi : FacingLabelsEn;
+            return index >= 0 && index < arr.Length ? arr[index] : string.Empty;
+        }
+
+        void RefreshLocalizedTexts()
+        {
+            string langText = GameLocalization.T("EN / VI", "VI / EN");
+            if (selectLangToggleLabel != null) selectLangToggleLabel.text = langText;
+            if (creatorLangToggleLabel != null) creatorLangToggleLabel.text = langText;
+
+            // Select view
+            if (selectTitleLabel != null) selectTitleLabel.text = GameLocalization.T("SELECT YOUR TRAVELER", "CHỌN NHÂN VẬT CỦA BẠN");
+            if (changePasswordBtnLabel != null) changePasswordBtnLabel.text = GameLocalization.T("CHANGE PASSWORD", "ĐỔI MẬT KHẨU");
+            if (signOutBtnLabel != null) signOutBtnLabel.text = GameLocalization.T("SIGN OUT", "ĐĂNG XUẤT");
+            if (enterLobbyBtnLabel != null) enterLobbyBtnLabel.text = GameLocalization.T("CONTINUE TO LOBBY >", "VÀO SẢNH CHỜ >");
+
+            // Change password modal
+            if (changePwdTitleLabel != null) changePwdTitleLabel.text = GameLocalization.T("CHANGE PASSWORD", "ĐỔI MẬT KHẨU");
+            if (changePwdCurrentLabel != null) changePwdCurrentLabel.text = GameLocalization.T("CURRENT PASSWORD", "MẬT KHẨU HIỆN TẠI");
+            if (changePwdNewLabel != null) changePwdNewLabel.text = GameLocalization.T("NEW PASSWORD", "MẬT KHẨU MỚI");
+            if (changePwdConfirmLabel != null) changePwdConfirmLabel.text = GameLocalization.T("CONFIRM NEW PASSWORD", "XÁC NHẬN MẬT KHẨU MỚI");
+            SetPlaceholder(changePwdCurrentInput, GameLocalization.T("Enter current password...", "Nhập mật khẩu hiện tại..."));
+            SetPlaceholder(changePwdNewInput, GameLocalization.T("Enter new password (min 4 chars)...", "Nhập mật khẩu mới (tối thiểu 4 ký tự)..."));
+            SetPlaceholder(changePwdConfirmInput, GameLocalization.T("Re-enter new password...", "Nhập lại mật khẩu mới..."));
+            if (changePwdCancelBtnLabel != null) changePwdCancelBtnLabel.text = GameLocalization.T("CANCEL", "HỦY");
+            if (changePwdSaveBtnLabel != null) changePwdSaveBtnLabel.text = GameLocalization.T("UPDATE PASSWORD", "CẬP NHẬT MẬT KHẨU");
+
+            // Creator view
+            if (creatorTitleLabel != null) creatorTitleLabel.text = GameLocalization.T("CREATE TRAVELER", "TẠO NHÂN VẬT");
+            if (prevHdrLabel != null) prevHdrLabel.text = GameLocalization.T("TRAVELER PREVIEW", "XEM TRƯỚC NHÂN VẬT");
+            if (turnLeftBtnLabel != null) turnLeftBtnLabel.text = GameLocalization.T("< TURN", "< XOAY");
+            if (idleBtnLabel != null) idleBtnLabel.text = GameLocalization.T("IDLE", "ĐỨNG");
+            if (walkBtnLabel != null) walkBtnLabel.text = GameLocalization.T("WALK", "ĐI BỘ");
+            if (turnRightBtnLabel != null) turnRightBtnLabel.text = GameLocalization.T("TURN >", "XOAY >");
+            if (randomizeBtnLabel != null) randomizeBtnLabel.text = GameLocalization.T("RANDOMIZE LOOK", "NGẪU NHIÊN NGOẠI HÌNH");
+            if (travelerNameFieldLabel != null) travelerNameFieldLabel.text = GameLocalization.T("TRAVELER NAME", "TÊN NHÂN VẬT");
+            SetPlaceholder(creatorNameInput, GameLocalization.T("Enter name (2-16 chars)...", "Nhập tên (2-16 ký tự)..."));
+            if (bodyTypeFieldLabel != null) bodyTypeFieldLabel.text = GameLocalization.T("BODY TYPE", "DÁNG NGƯỜI");
+            if (bodyABtnLabel != null) bodyABtnLabel.text = GameLocalization.T("Standard", "Tiêu chuẩn");
+            if (bodyBBtnLabel != null) bodyBBtnLabel.text = GameLocalization.T("Slim", "Thon gọn");
+            if (skinToneFieldLabel != null) skinToneFieldLabel.text = GameLocalization.T("SKIN TONE", "MÀU DA");
+            if (hairFieldLabel != null) hairFieldLabel.text = GameLocalization.T("HAIR STYLE", "KIỂU TÓC");
+            if (eyeFieldLabel != null) eyeFieldLabel.text = GameLocalization.T("EYE STYLE", "KIỂU MẮT");
+            if (shirtFieldLabel != null) shirtFieldLabel.text = GameLocalization.T("SHIRT", "ÁO");
+            if (pantsFieldLabel != null) pantsFieldLabel.text = GameLocalization.T("PANTS", "QUẦN");
+            if (bootsFieldLabel != null) bootsFieldLabel.text = GameLocalization.T("BOOTS", "GIÀY");
+            if (hatFieldLabel != null) hatFieldLabel.text = GameLocalization.T("HAT", "MŨ");
+            if (accFieldLabel != null) accFieldLabel.text = GameLocalization.T("ACCESSORY", "PHỤ KIỆN");
+            if (colorPartFieldLabel != null) colorPartFieldLabel.text = GameLocalization.T("COLOR PART", "VÙNG TÔ MÀU");
+            if (creatorBackBtnLabel != null) creatorBackBtnLabel.text = GameLocalization.T("< BACK", "< QUAY LẠI");
+            if (creatorSaveBtnLabel != null) creatorSaveBtnLabel.text = GameLocalization.T("CREATE TRAVELER", "TẠO NHÂN VẬT");
         }
 
         void ShowSelectView()
@@ -710,7 +1031,7 @@ namespace Aetherlands.UI
 
         void StepColorTarget(int delta)
         {
-            colorTargetIndex = (colorTargetIndex + delta + ColorTargetNames.Length) % ColorTargetNames.Length;
+            colorTargetIndex = (colorTargetIndex + delta + ColorTargetNamesEn.Length) % ColorTargetNamesEn.Length;
             SyncSlidersFromActiveColor();
             RefreshCreatorUiLabels();
         }
@@ -809,7 +1130,7 @@ namespace Aetherlands.UI
             }
             if (previewStatusText != null)
             {
-                previewStatusText.text = $"Facing: {FacingLabels[previewFacing]}\n32x48 Procedural Sprite";
+                previewStatusText.text = GameLocalization.TF("Facing: {0}\n32x48 Procedural Sprite", "Hướng: {0}\nSprite 32x48 Thủ Công", GetFacingLabel(previewFacing));
             }
         }
 
@@ -833,8 +1154,15 @@ namespace Aetherlands.UI
             if (bootsValueText != null) bootsValueText.text = $"{draftAppearance.BootsStyle + 1:00}/{CharacterAppearanceData.BootsStyleCount} {CharacterAppearanceData.BootsStyleNames[draftAppearance.BootsStyle]}";
             if (hatValueText != null) hatValueText.text = $"{draftAppearance.HatStyle + 1:00}/{CharacterAppearanceData.HatStyleCount} {CharacterAppearanceData.HatStyleNames[draftAppearance.HatStyle]}";
             if (accValueText != null) accValueText.text = $"{draftAppearance.AccessoryStyle + 1:00}/{CharacterAppearanceData.AccessoryStyleCount} {CharacterAppearanceData.AccessoryStyleNames[draftAppearance.AccessoryStyle]}";
-            if (colorTargetText != null) colorTargetText.text = ColorTargetNames[colorTargetIndex];
-            if (colorPickerHeader != null) colorPickerHeader.text = $"COLOR PICKER ({ColorTargetNames[colorTargetIndex].ToUpperInvariant()}) - PRESETS & HSV SLIDERS";
+            string targetName = GetColorTargetName(colorTargetIndex);
+            if (colorTargetText != null) colorTargetText.text = targetName;
+            if (colorPickerHeader != null)
+            {
+                colorPickerHeader.text = GameLocalization.TF(
+                    "COLOR PICKER ({0}) - PRESETS & HSV SLIDERS",
+                    "CHỌN MÀU ({0}) - MẪU NHANH & THANH HSV",
+                    targetName.ToUpperInvariant());
+            }
         }
 
         void HandleSaveCreatedCharacter()
@@ -849,13 +1177,13 @@ namespace Aetherlands.UI
             var newChar = CharacterSlotData.CreateNew(creatingSlotIndex, cleanName, draftAppearance);
             if (!session.SaveService.SaveCharacter(session.CurrentAccount.AccountId, newChar))
             {
-                if (creatorFeedback != null) creatorFeedback.text = "Could not save character slot.";
+                if (creatorFeedback != null) creatorFeedback.text = GameLocalization.T("Could not save character slot.", "Không thể lưu ô nhân vật.");
                 return;
             }
 
             selectedSlotIndex = creatingSlotIndex;
             session.SetActiveCharacter(newChar);
-            session.Transitions.LoadSceneSimple(AppSceneNames.ServerLobby, $"Created {newChar.DisplayName}! Entering Server Lobby...");
+            session.Transitions.LoadSceneSimple(AppSceneNames.ServerLobby, GameLocalization.TF("Created {0}! Entering Server Lobby...", "Đã tạo {0}! Đang vào Sảnh Máy Chủ...", newChar.DisplayName));
         }
     }
 }

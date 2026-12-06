@@ -31,6 +31,8 @@ namespace Aetherlands.AppFlow
         public string lockedToastMessage = "Whispering Forest opens in a future milestone (M3).";
 
         float _lockedFeedbackTimer;
+        CoastalSessionRunner _cachedRunner;
+        TravelerMotor _cachedMotor;
 
         void OnEnable()
         {
@@ -76,7 +78,7 @@ namespace Aetherlands.AppFlow
                 }
 
                 var kb = Keyboard.current;
-                if (kb != null && kb.eKey.wasPressedThisFrame)
+                if (kb != null && !TravelerKeyboard.EditingChat && kb.eKey.wasPressedThisFrame)
                 {
                     ActivatePortal();
                 }
@@ -103,20 +105,31 @@ namespace Aetherlands.AppFlow
             }
         }
 
-        static Transform FindLocalPlayerTransform()
+        Transform FindLocalPlayerTransform()
         {
-            var runner = FindFirstObjectByType<CoastalSessionRunner>();
-            if (runner != null && runner.IsInSharedRoom && runner.LocalTraveler != null)
+            if (_cachedRunner == null)
             {
-                return runner.LocalTraveler.transform;
+                _cachedRunner = FindFirstObjectByType<CoastalSessionRunner>();
             }
 
+            if (_cachedRunner != null && _cachedRunner.IsInSharedRoom && _cachedRunner.LocalTraveler != null)
+            {
+                return _cachedRunner.LocalTraveler.transform;
+            }
+
+            if (_cachedMotor != null && _cachedMotor.isActiveAndEnabled && _cachedMotor.gameObject.activeInHierarchy)
+            {
+                return _cachedMotor.transform;
+            }
+
+            _cachedMotor = null;
             var motors = FindObjectsByType<TravelerMotor>(FindObjectsSortMode.None);
             for (int i = 0; i < motors.Length; i++)
             {
                 if (motors[i] != null && motors[i].isActiveAndEnabled && motors[i].gameObject.activeInHierarchy)
                 {
-                    return motors[i].transform;
+                    _cachedMotor = motors[i];
+                    return _cachedMotor.transform;
                 }
             }
             return null;

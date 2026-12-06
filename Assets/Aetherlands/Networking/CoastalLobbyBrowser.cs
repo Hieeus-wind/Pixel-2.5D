@@ -24,6 +24,8 @@ namespace Aetherlands.Networking
     /// </summary>
     public sealed class CoastalLobbyBrowser : MonoBehaviour, INetworkRunnerCallbacks
     {
+        public const string SharedAppVersion = "coastal-exchange-1";
+
         NetworkRunner _runner;
         readonly List<LobbyRoomEntry> _rooms = new List<LobbyRoomEntry>();
         bool _isConnecting;
@@ -40,7 +42,9 @@ namespace Aetherlands.Networking
 
         public async Task ConnectToLobbyAsync(string region)
         {
-            _activeRegion = string.IsNullOrWhiteSpace(region) ? "asia" : region.Trim().ToLowerInvariant();
+            bool isAutoOrEmpty = string.IsNullOrWhiteSpace(region)
+                || string.Equals(region.Trim(), "auto", StringComparison.OrdinalIgnoreCase);
+            _activeRegion = isAutoOrEmpty ? "auto" : region.Trim().ToLowerInvariant();
             await ShutdownAsync();
 
             if (!PhotonAppSettings.TryGetGlobal(out PhotonAppSettings globalSettings) ||
@@ -60,10 +64,8 @@ namespace Aetherlands.Networking
             _runner.AddCallbacks(this);
 
             var customSettings = globalSettings.AppSettings.GetCopy();
-            if (!string.Equals(_activeRegion, "auto", StringComparison.OrdinalIgnoreCase))
-            {
-                customSettings.FixedRegion = _activeRegion;
-            }
+            customSettings.AppVersion = SharedAppVersion;
+            customSettings.FixedRegion = isAutoOrEmpty ? string.Empty : _activeRegion;
 
             var result = await _runner.JoinSessionLobby(SessionLobby.Shared, customAppSettings: customSettings);
             _isConnecting = false;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Aetherlands.Coast;
 using Aetherlands.Economy;
 using Aetherlands.Networking;
 using Fusion;
@@ -21,6 +22,7 @@ namespace Aetherlands.UI
             public readonly GameObject Root;
             public readonly UnityEngine.UI.Text NameText;
             public readonly UnityEngine.UI.Button TradeBtn;
+            public readonly UnityEngine.UI.Text TradeBtnLabel;
             public PlayerRef Player;
 
             public PlayerRowView(Transform parent, CoastalUiSpriteBank sprites, Font font, Action<PlayerRowView> onTradeClicked)
@@ -34,14 +36,14 @@ namespace Aetherlands.UI
                 NameText.rectTransform.anchorMin = new Vector2(0f, 0f);
                 NameText.rectTransform.anchorMax = new Vector2(1f, 1f);
                 NameText.rectTransform.offsetMin = new Vector2(10f, 2f);
-                NameText.rectTransform.offsetMax = new Vector2(-74f, -2f);
+                NameText.rectTransform.offsetMax = new Vector2(-80f, -2f);
 
-                TradeBtn = CoastalUiFactory.CreateButton("TradeBtn", Root.transform, sprites.TealButton, font, "Trade", 12, CoastalUiPixelArt.SelectIceWhite, () => onTradeClicked?.Invoke(this), out var btnRect, out _);
+                TradeBtn = CoastalUiFactory.CreateButton("TradeBtn", Root.transform, sprites.TealButton, font, GameLocalization.T("Trade", "Giao dịch"), 11, CoastalUiPixelArt.SelectIceWhite, () => onTradeClicked?.Invoke(this), out var btnRect, out TradeBtnLabel);
                 btnRect.anchorMin = new Vector2(1f, 0.5f);
                 btnRect.anchorMax = new Vector2(1f, 0.5f);
                 btnRect.pivot = new Vector2(1f, 0.5f);
                 btnRect.anchoredPosition = new Vector2(-6f, 0f);
-                btnRect.sizeDelta = new Vector2(62f, 28f);
+                btnRect.sizeDelta = new Vector2(68f, 28f);
             }
         }
 
@@ -52,6 +54,7 @@ namespace Aetherlands.UI
             public readonly UnityEngine.UI.Button PrimaryBtn;
             public readonly UnityEngine.UI.Text PrimaryLabel;
             public readonly UnityEngine.UI.Button SecondaryBtn;
+            public readonly UnityEngine.UI.Text SecondaryLabel;
             public TradeOfferSnapshot Offer;
             public bool IsOutgoing;
 
@@ -86,14 +89,14 @@ namespace Aetherlands.UI
                 SummaryText.rectTransform.anchoredPosition = new Vector2(0f, -8f);
                 SummaryText.rectTransform.sizeDelta = new Vector2(-20f, 30f);
 
-                PrimaryBtn = CoastalUiFactory.CreateButton("PrimaryBtn", Root.transform, sprites.TealButton, font, "Accept", 11, CoastalUiPixelArt.Cream, () => onPrimary?.Invoke(this), out var pRect, out PrimaryLabel);
+                PrimaryBtn = CoastalUiFactory.CreateButton("PrimaryBtn", Root.transform, sprites.TealButton, font, GameLocalization.T("Accept", "Chấp nhận"), 11, CoastalUiPixelArt.Cream, () => onPrimary?.Invoke(this), out var pRect, out PrimaryLabel);
                 pRect.anchorMin = new Vector2(0f, 0f);
                 pRect.anchorMax = new Vector2(0.48f, 0f);
                 pRect.pivot = new Vector2(0f, 0f);
                 pRect.anchoredPosition = new Vector2(8f, 6f);
                 pRect.sizeDelta = new Vector2(-12f, 24f);
 
-                SecondaryBtn = CoastalUiFactory.CreateButton("SecondaryBtn", Root.transform, sprites.CoralButton, font, "Decline", 11, CoastalUiPixelArt.Cream, () => onSecondary?.Invoke(this), out var sRect, out _);
+                SecondaryBtn = CoastalUiFactory.CreateButton("SecondaryBtn", Root.transform, sprites.CoralButton, font, GameLocalization.T("Decline", "Từ chối"), 11, CoastalUiPixelArt.Cream, () => onSecondary?.Invoke(this), out var sRect, out SecondaryLabel);
                 sRect.anchorMin = new Vector2(0.52f, 0f);
                 sRect.anchorMax = new Vector2(1f, 0f);
                 sRect.pivot = new Vector2(1f, 0f);
@@ -105,25 +108,35 @@ namespace Aetherlands.UI
         readonly CoastalUiSpriteBank sprites;
         readonly Font font;
         readonly GameObject rootObj;
+        readonly UnityEngine.UI.Text titleText;
         readonly UnityEngine.UI.Text headerStatusText;
+        readonly UnityEngine.UI.Text lobbyBtnLabel;
 
         // Roster column.
+        readonly UnityEngine.UI.Text rosterCaptionText;
         readonly RectTransform rosterContent;
         readonly UnityEngine.UI.Text rosterEmptyText;
         readonly List<PlayerRowView> playerRowPool = new List<PlayerRowView>(8);
 
         // Chat column.
+        readonly UnityEngine.UI.Text chatCaptionText;
         readonly UnityEngine.UI.Text chatFeedText;
         readonly UnityEngine.UI.InputField chatInput;
         readonly UnityEngine.UI.Button sendChatBtn;
+        readonly UnityEngine.UI.Text sendChatBtnLabel;
 
         // Trade column.
+        readonly UnityEngine.UI.Text tradeCaptionText;
         readonly UnityEngine.UI.Text tradePartnerText;
+        readonly UnityEngine.UI.Text offerPickerCaption;
         readonly UnityEngine.UI.Image offerIcon;
         readonly UnityEngine.UI.Text offerLabel;
+        readonly UnityEngine.UI.Text requestPickerCaption;
         readonly UnityEngine.UI.Image requestIcon;
         readonly UnityEngine.UI.Text requestLabel;
         readonly UnityEngine.UI.Button sendOfferBtn;
+        readonly UnityEngine.UI.Text sendOfferBtnLabel;
+        readonly UnityEngine.UI.Text offersHeaderLabel;
         readonly RectTransform offersContent;
         readonly UnityEngine.UI.Text offersEmptyText;
         readonly UnityEngine.UI.Text tradeFeedbackText;
@@ -179,17 +192,17 @@ namespace Aetherlands.UI
             headerRect.anchoredPosition = new Vector2(0f, -10f);
             headerRect.sizeDelta = new Vector2(-20f, 44f);
 
-            var title = CoastalUiFactory.CreateText("Title", header.transform, font, "HARBOR ROSTER, CHAT & TRADE", 19, CoastalUiPixelArt.SelectIceWhite, TextAnchor.MiddleLeft, FontStyle.Bold, false, true);
-            CoastalUiFactory.Stretch(title.rectTransform, 16f, 2f, 340f, 2f);
+            titleText = CoastalUiFactory.CreateText("Title", header.transform, font, GameLocalization.T("HARBOR ROSTER, CHAT & TRADE", "DANH SÁCH, TRÒ CHUYỆN & GIAO DỊCH"), 18, CoastalUiPixelArt.SelectIceWhite, TextAnchor.MiddleLeft, FontStyle.Bold, false, true);
+            CoastalUiFactory.Stretch(titleText.rectTransform, 16f, 2f, 340f, 2f);
 
-            headerStatusText = CoastalUiFactory.CreateText("RoomStatus", header.transform, font, "Solo Mode", 13, CoastalUiPixelArt.MintFoam, TextAnchor.MiddleRight, FontStyle.Bold, false);
+            headerStatusText = CoastalUiFactory.CreateText("RoomStatus", header.transform, font, GameLocalization.T("Solo Mode", "Chơi Đơn"), 13, CoastalUiPixelArt.MintFoam, TextAnchor.MiddleRight, FontStyle.Bold, false);
             headerStatusText.rectTransform.anchorMin = new Vector2(1f, 0f);
             headerStatusText.rectTransform.anchorMax = new Vector2(1f, 1f);
             headerStatusText.rectTransform.pivot = new Vector2(1f, 0.5f);
             headerStatusText.rectTransform.anchoredPosition = new Vector2(-150f, 0f);
             headerStatusText.rectTransform.sizeDelta = new Vector2(220f, 0f);
 
-            var lobbyBtn = CoastalUiFactory.CreateButton("RoomLobbyBtn", header.transform, sprites.SilverButton, font, "Room Lobby", 12, CoastalUiPixelArt.InkOutline, onOpenLobbyClicked, out var lobbyRect, out _);
+            var lobbyBtn = CoastalUiFactory.CreateButton("RoomLobbyBtn", header.transform, sprites.SilverButton, font, GameLocalization.T("Room Lobby", "Phòng Chung"), 12, CoastalUiPixelArt.InkOutline, onOpenLobbyClicked, out var lobbyRect, out lobbyBtnLabel);
             lobbyRect.anchorMin = new Vector2(1f, 0.5f);
             lobbyRect.anchorMax = new Vector2(1f, 0.5f);
             lobbyRect.pivot = new Vector2(1f, 0.5f);
@@ -204,23 +217,23 @@ namespace Aetherlands.UI
             closeRect.sizeDelta = new Vector2(28f, 28f);
 
             // Column 1 (Left, 240px): Online Roster.
-            var rosterCol = CreateColumn(window.transform, "RosterColumn", 16f, 240f, "ONLINE TRAVELERS");
+            var rosterCol = CreateColumn(window.transform, "RosterColumn", 16f, 240f, GameLocalization.T("ONLINE TRAVELERS", "NGƯỜI CHƠI TRỰC TUYẾN"), out rosterCaptionText);
             CoastalUiFactory.CreateScrollView("RosterScroll", rosterCol.transform, sprites.RecessedSlot, out var rosterScrollRect, out rosterContent);
             CoastalUiFactory.Stretch(rosterScrollRect, 0f, 0f, 0f, 24f);
 
-            rosterEmptyText = CoastalUiFactory.CreateText("RosterEmpty", rosterScrollRect.transform, font, "Join a Shared Room [M] to see other travelers.", 12, CoastalUiPixelArt.Parchment, TextAnchor.MiddleCenter, FontStyle.Italic, true);
+            rosterEmptyText = CoastalUiFactory.CreateText("RosterEmpty", rosterScrollRect.transform, font, GameLocalization.T("Join a Shared Room [M] to see other travelers.", "Vào Phòng Chung [M] để gặp người chơi khác."), 12, CoastalUiPixelArt.Parchment, TextAnchor.MiddleCenter, FontStyle.Italic, true);
             CoastalUiFactory.Stretch(rosterEmptyText.rectTransform, 12f, 12f, 12f, 12f);
 
             // Column 2 (Center, 294px): Room Chat.
-            var chatCol = CreateColumn(window.transform, "ChatColumn", 268f, 294f, "ROOM CHAT");
+            var chatCol = CreateColumn(window.transform, "ChatColumn", 268f, 294f, GameLocalization.T("ROOM CHAT", "TRÒ CHUYỆN PHÒNG"), out chatCaptionText);
             var chatScroll = CoastalUiFactory.CreateScrollView("ChatScroll", chatCol.transform, sprites.RecessedSlot, out var chatScrollRect, out var chatContent);
             CoastalUiFactory.Stretch(chatScrollRect, 0f, 44f, 0f, 24f);
 
-            chatFeedText = CoastalUiFactory.CreateText("ChatFeed", chatContent.transform, font, "No messages yet.", 13, CoastalUiPixelArt.Cream, TextAnchor.UpperLeft, FontStyle.Normal, false);
+            chatFeedText = CoastalUiFactory.CreateText("ChatFeed", chatContent.transform, font, GameLocalization.T("No messages yet.", "Chưa có tin nhắn."), 13, CoastalUiPixelArt.Cream, TextAnchor.UpperLeft, FontStyle.Normal, false);
             var feedLe = chatFeedText.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
             feedLe.flexibleWidth = 1f;
 
-            chatInput = CoastalUiFactory.CreateInputField("ChatInput", chatCol.transform, sprites.InputFieldBg, font, "Type message...", string.Empty, 13, 64, out var chatInputRect);
+            chatInput = CoastalUiFactory.CreateInputField("ChatInput", chatCol.transform, sprites.InputFieldBg, font, GameLocalization.T("Type message...", "Nhập tin nhắn..."), string.Empty, 13, 64, out var chatInputRect);
             chatInput.onSubmit.AddListener(_ => HandleSendChat());
             chatInputRect.anchorMin = new Vector2(0f, 0f);
             chatInputRect.anchorMax = new Vector2(1f, 0f);
@@ -228,7 +241,7 @@ namespace Aetherlands.UI
             chatInputRect.anchoredPosition = new Vector2(0f, 0f);
             chatInputRect.sizeDelta = new Vector2(-74f, 36f);
 
-            sendChatBtn = CoastalUiFactory.CreateButton("SendChatBtn", chatCol.transform, sprites.TealButton, font, "Send", 13, CoastalUiPixelArt.Cream, HandleSendChat, out var sendChatRect, out _);
+            sendChatBtn = CoastalUiFactory.CreateButton("SendChatBtn", chatCol.transform, sprites.TealButton, font, GameLocalization.T("Send", "Gửi"), 13, CoastalUiPixelArt.Cream, HandleSendChat, out var sendChatRect, out sendChatBtnLabel);
             sendChatRect.anchorMin = new Vector2(1f, 0f);
             sendChatRect.anchorMax = new Vector2(1f, 0f);
             sendChatRect.pivot = new Vector2(1f, 0f);
@@ -236,7 +249,7 @@ namespace Aetherlands.UI
             sendChatRect.sizeDelta = new Vector2(68f, 36f);
 
             // Column 3 (Right, 310px): Bilateral Trade Box.
-            var tradeCol = CreateColumn(window.transform, "TradeColumn", 574f, 310f, "BILATERAL TRADE");
+            var tradeCol = CreateColumn(window.transform, "TradeColumn", 574f, 310f, GameLocalization.T("BILATERAL TRADE", "GIAO DỊCH HAI CHIỀU"), out tradeCaptionText);
 
             // Offer builder card (top half).
             var builderCard = CoastalUiFactory.CreatePanel("TradeBuilderCard", tradeCol.transform, sprites.SlateInnerBox, UnityEngine.UI.Image.Type.Sliced, false, out var builderRect);
@@ -246,17 +259,17 @@ namespace Aetherlands.UI
             builderRect.anchoredPosition = new Vector2(0f, -24f);
             builderRect.sizeDelta = new Vector2(0f, 198f);
 
-            tradePartnerText = CoastalUiFactory.CreateText("PartnerLabel", builderCard.transform, font, "Partner: Select a player on the left", 12, CoastalUiPixelArt.SilverHighlight, TextAnchor.UpperLeft, FontStyle.Bold, false);
+            tradePartnerText = CoastalUiFactory.CreateText("PartnerLabel", builderCard.transform, font, GameLocalization.T("Partner: Select a player on the left", "Đối tác: Chọn người chơi bên trái"), 12, CoastalUiPixelArt.SilverHighlight, TextAnchor.UpperLeft, FontStyle.Bold, false);
             tradePartnerText.rectTransform.anchorMin = new Vector2(0f, 1f);
             tradePartnerText.rectTransform.anchorMax = new Vector2(1f, 1f);
             tradePartnerText.rectTransform.pivot = new Vector2(0f, 1f);
             tradePartnerText.rectTransform.anchoredPosition = new Vector2(10f, -8f);
             tradePartnerText.rectTransform.sizeDelta = new Vector2(-20f, 20f);
 
-            BuildItemPickerRow(builderCard.transform, "YOU OFFER (x1)", -32f, () => CycleOffer(-1), () => CycleOffer(1), out offerIcon, out offerLabel);
-            BuildItemPickerRow(builderCard.transform, "YOU REQUEST (x1)", -92f, () => CycleRequest(-1), () => CycleRequest(1), out requestIcon, out requestLabel);
+            BuildItemPickerRow(builderCard.transform, "YOU OFFER (x1)", GameLocalization.T("YOU OFFER (x1)", "BẠN ĐỀ NGHỊ (x1)"), -32f, () => CycleOffer(-1), () => CycleOffer(1), out offerPickerCaption, out offerIcon, out offerLabel);
+            BuildItemPickerRow(builderCard.transform, "YOU REQUEST (x1)", GameLocalization.T("YOU REQUEST (x1)", "BẠN YÊU CẦU (x1)"), -92f, () => CycleRequest(-1), () => CycleRequest(1), out requestPickerCaption, out requestIcon, out requestLabel);
 
-            sendOfferBtn = CoastalUiFactory.CreateButton("SendOfferBtn", builderCard.transform, sprites.GoldButton, font, "Send Trade Offer", 13, CoastalUiPixelArt.InkDeep, HandleSendOffer, out var sendOfferRect, out _);
+            sendOfferBtn = CoastalUiFactory.CreateButton("SendOfferBtn", builderCard.transform, sprites.GoldButton, font, GameLocalization.T("Offer", "Đề nghị"), 13, CoastalUiPixelArt.InkDeep, HandleSendOffer, out var sendOfferRect, out sendOfferBtnLabel);
             sendOfferRect.anchorMin = new Vector2(0f, 0f);
             sendOfferRect.anchorMax = new Vector2(1f, 0f);
             sendOfferRect.pivot = new Vector2(0.5f, 0f);
@@ -264,17 +277,17 @@ namespace Aetherlands.UI
             sendOfferRect.sizeDelta = new Vector2(-20f, 34f);
 
             // Active offers list (bottom half).
-            var offersLabel = CoastalUiFactory.CreateText("OffersLabel", tradeCol.transform, font, "ACTIVE OFFERS", 11, CoastalUiPixelArt.LanternGlow, TextAnchor.UpperLeft, FontStyle.Bold, true);
-            offersLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
-            offersLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
-            offersLabel.rectTransform.pivot = new Vector2(0f, 1f);
-            offersLabel.rectTransform.anchoredPosition = new Vector2(0f, -230f);
-            offersLabel.rectTransform.sizeDelta = new Vector2(0f, 18f);
+            offersHeaderLabel = CoastalUiFactory.CreateText("OffersLabel", tradeCol.transform, font, GameLocalization.T("ACTIVE OFFERS", "ĐỀ NGHỊ ĐANG MỞ"), 11, CoastalUiPixelArt.LanternGlow, TextAnchor.UpperLeft, FontStyle.Bold, true);
+            offersHeaderLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
+            offersHeaderLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
+            offersHeaderLabel.rectTransform.pivot = new Vector2(0f, 1f);
+            offersHeaderLabel.rectTransform.anchoredPosition = new Vector2(0f, -230f);
+            offersHeaderLabel.rectTransform.sizeDelta = new Vector2(0f, 18f);
 
             CoastalUiFactory.CreateScrollView("OffersScroll", tradeCol.transform, sprites.RecessedSlot, out var offersScrollRect, out offersContent);
             CoastalUiFactory.Stretch(offersScrollRect, 0f, 26f, 0f, 250f);
 
-            offersEmptyText = CoastalUiFactory.CreateText("OffersEmpty", offersScrollRect.transform, font, "No incoming or outgoing offers.", 12, CoastalUiPixelArt.Parchment, TextAnchor.MiddleCenter, FontStyle.Italic, true);
+            offersEmptyText = CoastalUiFactory.CreateText("OffersEmpty", offersScrollRect.transform, font, GameLocalization.T("No incoming or outgoing offers.", "Không có đề nghị giao dịch nào."), 12, CoastalUiPixelArt.Parchment, TextAnchor.MiddleCenter, FontStyle.Italic, true);
             CoastalUiFactory.Stretch(offersEmptyText.rectTransform, 10f, 10f, 10f, 10f);
 
             tradeFeedbackText = CoastalUiFactory.CreateText("TradeFeedback", tradeCol.transform, font, string.Empty, 12, CoastalUiPixelArt.MintFoam, TextAnchor.LowerLeft, FontStyle.Normal, false);
@@ -287,7 +300,7 @@ namespace Aetherlands.UI
             rootObj.SetActive(false);
         }
 
-        GameObject CreateColumn(Transform windowTransform, string name, float leftX, float width, string caption)
+        GameObject CreateColumn(Transform windowTransform, string name, float leftX, float width, string caption, out UnityEngine.UI.Text captionText)
         {
             var col = new GameObject(name);
             col.transform.SetParent(windowTransform, false);
@@ -298,32 +311,34 @@ namespace Aetherlands.UI
             rect.anchoredPosition = new Vector2(leftX, -24f);
             rect.sizeDelta = new Vector2(width, -76f);
 
-            var label = CoastalUiFactory.CreateText("Caption", col.transform, font, caption, 12, CoastalUiPixelArt.Parchment, TextAnchor.UpperLeft, FontStyle.Bold, true);
-            label.rectTransform.anchorMin = new Vector2(0f, 1f);
-            label.rectTransform.anchorMax = new Vector2(1f, 1f);
-            label.rectTransform.pivot = new Vector2(0f, 1f);
-            label.rectTransform.anchoredPosition = new Vector2(2f, -2f);
-            label.rectTransform.sizeDelta = new Vector2(0f, 20f);
+            captionText = CoastalUiFactory.CreateText("Caption", col.transform, font, caption, 12, CoastalUiPixelArt.Parchment, TextAnchor.UpperLeft, FontStyle.Bold, true);
+            captionText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            captionText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            captionText.rectTransform.pivot = new Vector2(0f, 1f);
+            captionText.rectTransform.anchoredPosition = new Vector2(2f, -2f);
+            captionText.rectTransform.sizeDelta = new Vector2(0f, 20f);
             return col;
         }
 
         void BuildItemPickerRow(
             Transform parent,
-            string title,
+            string rowKey,
+            string displayTitle,
             float yOffset,
             Action onPrev,
             Action onNext,
+            out UnityEngine.UI.Text captionText,
             out UnityEngine.UI.Image iconImg,
             out UnityEngine.UI.Text nameText)
         {
-            var caption = CoastalUiFactory.CreateText(title + "_Cap", parent, font, title, 11, CoastalUiPixelArt.SilverHighlight, TextAnchor.UpperLeft, FontStyle.Bold, false);
-            caption.rectTransform.anchorMin = new Vector2(0f, 1f);
-            caption.rectTransform.anchorMax = new Vector2(1f, 1f);
-            caption.rectTransform.pivot = new Vector2(0f, 1f);
-            caption.rectTransform.anchoredPosition = new Vector2(10f, yOffset);
-            caption.rectTransform.sizeDelta = new Vector2(-20f, 16f);
+            captionText = CoastalUiFactory.CreateText(rowKey + "_Cap", parent, font, displayTitle, 11, CoastalUiPixelArt.SilverHighlight, TextAnchor.UpperLeft, FontStyle.Bold, false);
+            captionText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            captionText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            captionText.rectTransform.pivot = new Vector2(0f, 1f);
+            captionText.rectTransform.anchoredPosition = new Vector2(10f, yOffset);
+            captionText.rectTransform.sizeDelta = new Vector2(-20f, 16f);
 
-            var row = CoastalUiFactory.CreatePanel(title + "_Row", parent, sprites.RecessedSlot, UnityEngine.UI.Image.Type.Sliced, false, out var rowRect);
+            var row = CoastalUiFactory.CreatePanel(rowKey + "_Row", parent, sprites.RecessedSlot, UnityEngine.UI.Image.Type.Sliced, false, out var rowRect);
             rowRect.anchorMin = new Vector2(0f, 1f);
             rowRect.anchorMax = new Vector2(1f, 1f);
             rowRect.pivot = new Vector2(0.5f, 1f);
@@ -383,6 +398,27 @@ namespace Aetherlands.UI
             }
         }
 
+        public void RefreshLocalization(PlayerInventory inventory, CoastalSessionRunner runner)
+        {
+            if (titleText != null) titleText.text = GameLocalization.T("HARBOR ROSTER, CHAT & TRADE", "DANH SÁCH, TRÒ CHUYỆN & GIAO DỊCH");
+            if (lobbyBtnLabel != null) lobbyBtnLabel.text = GameLocalization.T("Room Lobby", "Phòng Chung");
+            if (rosterCaptionText != null) rosterCaptionText.text = GameLocalization.T("ONLINE TRAVELERS", "NGƯỜI CHƠI TRỰC TUYẾN");
+            if (rosterEmptyText != null) rosterEmptyText.text = GameLocalization.T("Join a Shared Room [M] to see other travelers.", "Vào Phòng Chung [M] để gặp người chơi khác.");
+            if (chatCaptionText != null) chatCaptionText.text = GameLocalization.T("ROOM CHAT", "TRÒ CHUYỆN PHÒNG");
+            if (chatInput != null && chatInput.placeholder is UnityEngine.UI.Text chatPh)
+            {
+                chatPh.text = GameLocalization.T("Type message...", "Nhập tin nhắn...");
+            }
+            if (sendChatBtnLabel != null) sendChatBtnLabel.text = GameLocalization.T("Send", "Gửi");
+            if (tradeCaptionText != null) tradeCaptionText.text = GameLocalization.T("BILATERAL TRADE", "GIAO DỊCH HAI CHIỀU");
+            if (offerPickerCaption != null) offerPickerCaption.text = GameLocalization.T("YOU OFFER (x1)", "BẠN ĐỀ NGHỊ (x1)");
+            if (requestPickerCaption != null) requestPickerCaption.text = GameLocalization.T("YOU REQUEST (x1)", "BẠN YÊU CẦU (x1)");
+            if (sendOfferBtnLabel != null) sendOfferBtnLabel.text = GameLocalization.T("Offer", "Đề nghị");
+            if (offersHeaderLabel != null) offersHeaderLabel.text = GameLocalization.T("ACTIVE OFFERS", "ĐỀ NGHỊ ĐANG MỞ");
+            if (offersEmptyText != null) offersEmptyText.text = GameLocalization.T("No incoming or outgoing offers.", "Không có đề nghị giao dịch nào.");
+            Refresh(inventory, runner);
+        }
+
         public void Refresh(PlayerInventory inventory, CoastalSessionRunner runner)
         {
             boundInventory = inventory;
@@ -395,12 +431,12 @@ namespace Aetherlands.UI
 
             if (inRoom)
             {
-                string hostTag = runner.IsMasterClient ? " [Host]" : string.Empty;
+                string hostTag = runner.IsMasterClient ? GameLocalization.T(" [Host]", " [Chủ phòng]") : string.Empty;
                 headerStatusText.text = string.Concat(runner.ActiveRoomName, " (", runner.PeerCount.ToString(), "/", runner.MaxPlayers.ToString(), ")", hostTag);
             }
             else
             {
-                headerStatusText.text = "Solo Mode (Offline)";
+                headerStatusText.text = GameLocalization.T("Solo Mode (Offline)", "Chơi Đơn (Ngoại tuyến)");
             }
 
             RefreshRoster(runner, inRoom);
@@ -430,9 +466,13 @@ namespace Aetherlands.UI
                     row.Player = player;
                     string display = runner.GetPeerDisplayName(player);
                     string suffix = string.Empty;
-                    if (player == master) suffix += " [Host]";
-                    if (player == local) suffix += " (You)";
+                    if (player == master) suffix += GameLocalization.T(" [Host]", " [Chủ phòng]");
+                    if (player == local) suffix += GameLocalization.T(" (You)", " (Bạn)");
                     row.NameText.text = string.Concat(display, suffix);
+                    if (row.TradeBtnLabel != null)
+                    {
+                        row.TradeBtnLabel.text = GameLocalization.T("Trade", "Giao dịch");
+                    }
                     row.TradeBtn.gameObject.SetActive(player != local);
                 }
             }
@@ -460,14 +500,14 @@ namespace Aetherlands.UI
 
             if (!exchangeReady || record == null)
             {
-                chatFeedText.text = "Join a Shared Room [M] to chat with nearby travelers.";
+                chatFeedText.text = GameLocalization.T("Join a Shared Room [M] to chat with nearby travelers.", "Vào Phòng Chung [M] để trò chuyện cùng người chơi gần đây.");
                 return;
             }
 
             record.CopyChatMessages(chatBuffer);
             if (chatBuffer.Count == 0)
             {
-                chatFeedText.text = "Harbor chat is quiet. Say hello!";
+                chatFeedText.text = GameLocalization.T("Harbor chat is quiet. Say hello!", "Kênh trò chuyện đang yên ắng. Hãy chào mọi người!");
                 return;
             }
 
@@ -512,12 +552,12 @@ namespace Aetherlands.UI
             // Partner label.
             if (selectedPartner != PlayerRef.None && runner != null)
             {
-                tradePartnerText.text = string.Concat("Partner: ", runner.GetPeerDisplayName(selectedPartner));
+                tradePartnerText.text = GameLocalization.TF("Partner: {0}", "Đối tác: {0}", runner.GetPeerDisplayName(selectedPartner));
                 tradePartnerText.color = CoastalUiPixelArt.XpGreenLight;
             }
             else
             {
-                tradePartnerText.text = "Partner: Click [Trade] beside a player";
+                tradePartnerText.text = GameLocalization.T("Partner: Click [Trade] beside a player", "Đối tác: Nhấn [Giao dịch] bên cạnh người chơi");
                 tradePartnerText.color = CoastalUiPixelArt.MutedText;
             }
 
@@ -527,7 +567,7 @@ namespace Aetherlands.UI
                 offerItemCursor = ((offerItemCursor % ownedTradeableIds.Count) + ownedTradeableIds.Count) % ownedTradeableIds.Count;
                 string offerId = ownedTradeableIds[offerItemCursor];
                 int owned = inventory.Model.GetCount(offerId);
-                string display = inventory.Catalog.TryGetSpec(offerId, out ItemSpec sp) ? sp.DisplayName : offerId;
+                string display = ResolveItemName(inventory, offerId);
                 offerIcon.sprite = sprites.GetItemIcon(offerId);
                 offerIcon.enabled = offerIcon.sprite != null;
                 offerLabel.text = string.Concat(display, " (x", owned.ToString(), ")");
@@ -535,7 +575,7 @@ namespace Aetherlands.UI
             else
             {
                 offerIcon.enabled = false;
-                offerLabel.text = "No tradeable items";
+                offerLabel.text = GameLocalization.T("No tradeable items", "Không có đồ giao dịch");
             }
 
             // Request picker display.
@@ -543,7 +583,7 @@ namespace Aetherlands.UI
             {
                 requestItemCursor = ((requestItemCursor % catalogTradeableIds.Count) + catalogTradeableIds.Count) % catalogTradeableIds.Count;
                 string reqId = catalogTradeableIds[requestItemCursor];
-                string display = inventory != null && inventory.Catalog.TryGetSpec(reqId, out ItemSpec sp) ? sp.DisplayName : reqId;
+                string display = ResolveItemName(inventory, reqId);
                 requestIcon.sprite = sprites.GetItemIcon(reqId);
                 requestIcon.enabled = requestIcon.sprite != null;
                 requestLabel.text = display;
@@ -551,7 +591,7 @@ namespace Aetherlands.UI
             else
             {
                 requestIcon.enabled = false;
-                requestLabel.text = "None";
+                requestLabel.text = GameLocalization.T("None", "Không có");
             }
 
             sendOfferBtn.interactable = exchangeReady
@@ -576,9 +616,12 @@ namespace Aetherlands.UI
                     string recipientName = runner.GetPeerDisplayName(outgoing.Recipient);
                     string offerName = ResolveItemName(inventory, outgoing.OfferedItemId);
                     string reqName = ResolveItemName(inventory, outgoing.RequestedItemId);
-                    row.SummaryText.text = string.Concat("Outgoing to ", recipientName, ": ", outgoing.OfferedQty.ToString(), "x ", offerName, " -> ", outgoing.RequestedQty.ToString(), "x ", reqName);
+                    row.SummaryText.text = GameLocalization.TF(
+                        "Outgoing to {0}: {1}x {2} -> {3}x {4}",
+                        "Gửi đến {0}: {1}x {2} -> {3}x {4}",
+                        recipientName, outgoing.OfferedQty, offerName, outgoing.RequestedQty, reqName);
                     row.PrimaryBtn.GetComponent<UnityEngine.UI.Image>().sprite = sprites.CoralButton;
-                    row.PrimaryLabel.text = "Cancel Offer";
+                    row.PrimaryLabel.text = GameLocalization.T("Cancel", "Hủy");
                     row.PrimaryBtn.interactable = true;
                     row.SecondaryBtn.gameObject.SetActive(false);
                 }
@@ -593,9 +636,16 @@ namespace Aetherlands.UI
                     string sellerName = runner.GetPeerDisplayName(inc.Seller);
                     string offerName = ResolveItemName(inventory, inc.OfferedItemId);
                     string reqName = ResolveItemName(inventory, inc.RequestedItemId);
-                    row.SummaryText.text = string.Concat(sellerName, " offers ", inc.OfferedQty.ToString(), "x ", offerName, " for ", inc.RequestedQty.ToString(), "x ", reqName);
+                    row.SummaryText.text = GameLocalization.TF(
+                        "{0} offers {1}x {2} for {3}x {4}",
+                        "{0} đề nghị {1}x {2} đổi {3}x {4}",
+                        sellerName, inc.OfferedQty, offerName, inc.RequestedQty, reqName);
                     row.PrimaryBtn.GetComponent<UnityEngine.UI.Image>().sprite = sprites.TealButton;
-                    row.PrimaryLabel.text = "Accept";
+                    row.PrimaryLabel.text = GameLocalization.T("Accept", "Chấp nhận");
+                    if (row.SecondaryLabel != null)
+                    {
+                        row.SecondaryLabel.text = GameLocalization.T("Decline", "Từ chối");
+                    }
                     bool canAfford = inventory != null && inventory.Model.GetCount(inc.RequestedItemId) >= inc.RequestedQty;
                     row.PrimaryBtn.interactable = canAfford;
                     row.SecondaryBtn.gameObject.SetActive(true);
@@ -639,8 +689,8 @@ namespace Aetherlands.UI
         {
             selectedPartner = row.Player;
             tradeFeedbackText.text = boundRunner != null
-                ? string.Concat("Selected ", boundRunner.GetPeerDisplayName(selectedPartner), " for trade.")
-                : "Partner selected.";
+                ? GameLocalization.TF("Selected {0} for trade.", "Đã chọn {0} để giao dịch.", boundRunner.GetPeerDisplayName(selectedPartner))
+                : GameLocalization.T("Partner selected.", "Đã chọn đối tác.");
             tradeFeedbackText.color = CoastalUiPixelArt.MintFoam;
             Refresh(boundInventory, boundRunner);
         }
@@ -679,13 +729,13 @@ namespace Aetherlands.UI
             string reqId = catalogTradeableIds[requestItemCursor];
             if (boundInventory == null || boundInventory.Model.GetCount(offerId) < 1)
             {
-                tradeFeedbackText.text = "You no longer own that item.";
+                tradeFeedbackText.text = GameLocalization.T("You no longer own that item.", "Bạn không còn sở hữu vật phẩm đó.");
                 tradeFeedbackText.color = CoastalUiPixelArt.CoralLight;
                 return;
             }
 
             record.OfferItem(selectedPartner, offerId, 1, reqId, 1);
-            tradeFeedbackText.text = "Trade offer sent!";
+            tradeFeedbackText.text = GameLocalization.T("Trade offer sent!", "Đã gửi đề nghị giao dịch!");
             tradeFeedbackText.color = CoastalUiPixelArt.LanternGlow;
             Refresh(boundInventory, boundRunner);
         }
@@ -698,20 +748,20 @@ namespace Aetherlands.UI
             if (row.IsOutgoing)
             {
                 record.CancelOffer(row.Offer.OfferId);
-                tradeFeedbackText.text = "Outgoing offer cancelled.";
+                tradeFeedbackText.text = GameLocalization.T("Outgoing offer cancelled.", "Đã hủy đề nghị giao dịch.");
                 tradeFeedbackText.color = CoastalUiPixelArt.Parchment;
             }
             else
             {
                 if (boundInventory == null || boundInventory.Model.GetCount(row.Offer.RequestedItemId) < row.Offer.RequestedQty)
                 {
-                    tradeFeedbackText.text = "Missing requested item in your pack.";
+                    tradeFeedbackText.text = GameLocalization.T("Missing requested item in your pack.", "Thiếu vật phẩm yêu cầu trong túi.");
                     tradeFeedbackText.color = CoastalUiPixelArt.CoralLight;
                     return;
                 }
 
                 record.AcceptOffer(row.Offer.Seller, row.Offer.OfferId);
-                tradeFeedbackText.text = "Accepted trade offer!";
+                tradeFeedbackText.text = GameLocalization.T("Accepted trade offer!", "Đã chấp nhận giao dịch!");
                 tradeFeedbackText.color = CoastalUiPixelArt.CatchGreenLight;
             }
 
@@ -725,7 +775,7 @@ namespace Aetherlands.UI
             if (!row.IsOutgoing)
             {
                 record.DeclineOffer(row.Offer.Seller, row.Offer.OfferId);
-                tradeFeedbackText.text = "Declined trade offer.";
+                tradeFeedbackText.text = GameLocalization.T("Declined trade offer.", "Đã từ chối giao dịch.");
                 tradeFeedbackText.color = CoastalUiPixelArt.Parchment;
                 Refresh(boundInventory, boundRunner);
             }
@@ -735,9 +785,11 @@ namespace Aetherlands.UI
         {
             if (inventory != null && inventory.Catalog != null && inventory.Catalog.TryGetSpec(itemId, out ItemSpec spec))
             {
-                return spec.DisplayName;
+                return GameLocalization.GetItemName(itemId, spec.DisplayName);
             }
-            return string.IsNullOrEmpty(itemId) ? "Item" : itemId;
+            return string.IsNullOrEmpty(itemId)
+                ? GameLocalization.T("Item", "Vật phẩm")
+                : GameLocalization.GetItemName(itemId, itemId);
         }
     }
 }

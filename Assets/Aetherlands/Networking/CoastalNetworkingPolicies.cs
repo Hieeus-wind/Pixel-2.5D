@@ -361,7 +361,7 @@ namespace Aetherlands.Networking
     /// </summary>
     public static class CoastalRoomNamePolicy
     {
-        public const int MaxRoomNameLength = 32;
+        public const int MaxRoomNameLength = 48;
 
         public static string NormalizeRoomName(string rawRoomName, string fallbackRoomName = CoastalSessionConfig.DefaultRoom)
         {

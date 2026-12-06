@@ -206,6 +206,11 @@ namespace Aetherlands.Networking.Editor
                 bridgeSo.FindProperty("worldVisuals").objectReferenceValue = fishingVisuals;
                 bridgeSo.ApplyModifiedPropertiesWithoutUndo();
 
+                CoastalCombatNetworkBridge combatBridge = root.AddComponent<CoastalCombatNetworkBridge>();
+                SerializedObject combatBridgeSo = new SerializedObject(combatBridge);
+                combatBridgeSo.FindProperty("networkedTraveler").objectReferenceValue = networkedTraveler;
+                combatBridgeSo.ApplyModifiedPropertiesWithoutUndo();
+
                 return PrefabUtility.SaveAsPrefabAsset(root, TravelerPrefabPath);
             }
             finally

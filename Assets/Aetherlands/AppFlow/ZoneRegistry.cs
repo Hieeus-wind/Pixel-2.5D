@@ -13,6 +13,12 @@ namespace Aetherlands.AppFlow
         public const string CoastalCrossing = "10_CoastalCrossing";
         public const string CoastalVillage = "11_CoastalVillage";
         public const string WhisperingForest = "12_WhisperingForest";
+        public const string SunkenReefArena = "13_SunkenReefArena";
+
+        public const string CoastalCrossingId = "coastal_crossing";
+        public const string CoastalVillageId = "coastal_village";
+        public const string WhisperingForestId = "whispering_forest";
+        public const string SunkenReefArenaId = "sunken_reef_arena";
     }
 
     [Serializable]
@@ -28,11 +34,15 @@ namespace Aetherlands.AppFlow
     [CreateAssetMenu(menuName = "Aetherlands/Zone Registry", fileName = "ZoneRegistry")]
     public sealed class ZoneRegistry : ScriptableObject
     {
+        public const string SunkenReefArrivalPortalId = "from_forest";
+        public const string SunkenReefReturnZoneId = AppSceneNames.WhisperingForestId;
+        public const string SunkenReefReturnPortalId = "from_boss_arena";
+
         public List<ZoneDefinition> Zones = new List<ZoneDefinition>
         {
             new ZoneDefinition
             {
-                ZoneId = "coastal_crossing",
+                ZoneId = AppSceneNames.CoastalCrossingId,
                 DisplayName = "Coastal Crossing",
                 SceneName = AppSceneNames.CoastalCrossing,
                 DefaultPortalId = "default",
@@ -40,7 +50,7 @@ namespace Aetherlands.AppFlow
             },
             new ZoneDefinition
             {
-                ZoneId = "coastal_village",
+                ZoneId = AppSceneNames.CoastalVillageId,
                 DisplayName = "Coastal Village",
                 SceneName = AppSceneNames.CoastalVillage,
                 DefaultPortalId = "from_crossing",
@@ -48,13 +58,60 @@ namespace Aetherlands.AppFlow
             },
             new ZoneDefinition
             {
-                ZoneId = "whispering_forest",
+                ZoneId = AppSceneNames.WhisperingForestId,
                 DisplayName = "Whispering Forest",
                 SceneName = AppSceneNames.WhisperingForest,
                 DefaultPortalId = "from_village",
                 IsUnlocked = true
+            },
+            new ZoneDefinition
+            {
+                ZoneId = AppSceneNames.SunkenReefArenaId,
+                DisplayName = "Sunken Reef Arena",
+                SceneName = AppSceneNames.SunkenReefArena,
+                DefaultPortalId = SunkenReefArrivalPortalId,
+                IsUnlocked = true
             }
         };
+
+        /// <summary>
+        /// Idempotently ensures all default zones (including M6 Sunken Reef Arena) exist and are unlocked
+        /// on an already-serialized ZoneRegistry asset during Editor baking or runtime startup.
+        /// </summary>
+        public void EnsureDefaultZonesPresent()
+        {
+            if (Zones == null)
+            {
+                Zones = new List<ZoneDefinition>();
+            }
+
+            EnsureZone(AppSceneNames.CoastalCrossingId, "Coastal Crossing", AppSceneNames.CoastalCrossing, "default", true);
+            EnsureZone(AppSceneNames.CoastalVillageId, "Coastal Village", AppSceneNames.CoastalVillage, "from_crossing", true);
+            EnsureZone(AppSceneNames.WhisperingForestId, "Whispering Forest", AppSceneNames.WhisperingForest, "from_village", true);
+            EnsureZone(AppSceneNames.SunkenReefArenaId, "Sunken Reef Arena", AppSceneNames.SunkenReefArena, SunkenReefArrivalPortalId, true);
+        }
+
+        private void EnsureZone(string zoneId, string displayName, string sceneName, string defaultPortalId, bool unlocked)
+        {
+            ZoneDefinition existing = FindById(zoneId);
+            if (existing != null)
+            {
+                existing.DisplayName = displayName;
+                existing.SceneName = sceneName;
+                existing.DefaultPortalId = defaultPortalId;
+                existing.IsUnlocked = unlocked;
+                return;
+            }
+
+            Zones.Add(new ZoneDefinition
+            {
+                ZoneId = zoneId,
+                DisplayName = displayName,
+                SceneName = sceneName,
+                DefaultPortalId = defaultPortalId,
+                IsUnlocked = unlocked
+            });
+        }
 
         public ZoneDefinition FindById(string zoneId)
         {
@@ -84,26 +141,36 @@ namespace Aetherlands.AppFlow
 
         public static string ResolveSceneName(string zoneId)
         {
-            if (string.Equals(zoneId, "coastal_village", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(zoneId, AppSceneNames.CoastalVillageId, StringComparison.OrdinalIgnoreCase))
             {
                 return AppSceneNames.CoastalVillage;
             }
-            if (string.Equals(zoneId, "whispering_forest", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(zoneId, AppSceneNames.WhisperingForestId, StringComparison.OrdinalIgnoreCase))
             {
                 return AppSceneNames.WhisperingForest;
+            }
+            if (string.Equals(zoneId, AppSceneNames.SunkenReefArenaId, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(zoneId, "sunken_reef_boss", StringComparison.OrdinalIgnoreCase))
+            {
+                return AppSceneNames.SunkenReefArena;
             }
             return AppSceneNames.CoastalCrossing;
         }
 
         public static string ResolveDisplayName(string zoneId)
         {
-            if (string.Equals(zoneId, "coastal_village", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(zoneId, AppSceneNames.CoastalVillageId, StringComparison.OrdinalIgnoreCase))
             {
                 return "Coastal Village";
             }
-            if (string.Equals(zoneId, "whispering_forest", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(zoneId, AppSceneNames.WhisperingForestId, StringComparison.OrdinalIgnoreCase))
             {
                 return "Whispering Forest";
+            }
+            if (string.Equals(zoneId, AppSceneNames.SunkenReefArenaId, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(zoneId, "sunken_reef_boss", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Sunken Reef Arena";
             }
             return "Coastal Crossing";
         }

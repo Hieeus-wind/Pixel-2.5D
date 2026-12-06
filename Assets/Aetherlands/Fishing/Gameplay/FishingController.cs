@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Aetherlands.Coast;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace Aetherlands.Fishing
@@ -46,13 +47,36 @@ namespace Aetherlands.Fishing
 
         bool wasHoldingAction;
         bool isHoldingActionThisFrame;
+        bool mousePressBlockedByUi;
+        bool mousePressBlockedByNonWater;
         bool motorWasEnabledBeforeFishing;
         bool motorLockedByFishing;
+
+        static readonly List<RaycastResult> UiRaycastBuffer = new List<RaycastResult>(8);
+        static PointerEventData cachedPointerEventData;
+        static EventSystem cachedPointerEventSystem;
 
         public bool IsFishingRodEquipped { get; set; } = true;
         public Func<bool> TryConsumeCastMana { get; set; }
         public bool IsEffectiveRodReady => !requireEquippedRod || IsFishingRodEquipped;
         public bool IsLowManaPromptActive => lowManaPromptTimer > 0f;
+
+        /// <summary>
+        /// Forwarding static hooks to FishingRules.IsNightProvider / IsRainyProvider so external
+        /// controllers (such as CoastalGameHudController) can bind night/weather ecology without
+        /// adding cyclic assembly references to Aetherlands.Fishing.
+        /// </summary>
+        public static Func<bool> IsNightProvider
+        {
+            get => FishingRules.IsNightProvider;
+            set => FishingRules.IsNightProvider = value;
+        }
+
+        public static Func<bool> IsRainyProvider
+        {
+            get => FishingRules.IsRainyProvider;
+            set => FishingRules.IsRainyProvider = value;
+        }
 
         public FishingState State => machine != null ? machine.State : FishingState.Idle;
         public bool IsFishing => machine != null && machine.IsFishing;
@@ -278,14 +302,18 @@ namespace Aetherlands.Fishing
             if (Aetherlands.Coast.TravelerKeyboard.EditingChat)
             {
                 pressedThisFrame = releasedThisFrame = wasHoldingAction = false;
+                mousePressBlockedByUi = false;
+                mousePressBlockedByNonWater = false;
                 return;
             }
 
+            bool keyboardHolding = false;
             var keyboard = Keyboard.current;
             if (keyboard != null)
             {
                 if (keyboard.spaceKey.isPressed || keyboard.eKey.isPressed)
                 {
+                    keyboardHolding = true;
                     isHolding = true;
                 }
 
@@ -298,12 +326,42 @@ namespace Aetherlands.Fishing
             var mouse = Mouse.current;
             if (mouse != null)
             {
-                if (mouse.leftButton.isPressed)
+                bool leftPressed = mouse.leftButton.isPressed;
+                bool leftJustPressed = mouse.leftButton.wasPressedThisFrame || (leftPressed && !wasHoldingAction && !mousePressBlockedByUi && !mousePressBlockedByNonWater);
+
+                if (!leftPressed)
+                {
+                    mousePressBlockedByUi = false;
+                    mousePressBlockedByNonWater = false;
+                }
+                else if (leftJustPressed)
+                {
+                    if (IsPointerOverUi(mouse))
+                    {
+                        mousePressBlockedByUi = true;
+                    }
+                    else if (machine != null && machine.State == FishingState.Idle && !keyboardHolding)
+                    {
+                        // When starting a cast via mouse click, require clicking toward a valid water spot
+                        // so clicking dry land, buildings, or random screen areas never starts charging.
+                        if (TryResolveMouseWaterDirection(mouse, out Vector3 waterDir))
+                        {
+                            facingDirection = waterDir;
+                            canCastNow = true;
+                        }
+                        else
+                        {
+                            mousePressBlockedByNonWater = true;
+                        }
+                    }
+                }
+
+                if (leftPressed && !mousePressBlockedByUi && !mousePressBlockedByNonWater)
                 {
                     isHolding = true;
                 }
 
-                if (mouse.rightButton.wasPressedThisFrame)
+                if (mouse.rightButton.wasPressedThisFrame && !IsPointerOverUi(mouse))
                 {
                     cancelPressed = true;
                 }
@@ -312,6 +370,91 @@ namespace Aetherlands.Fishing
             pressedThisFrame = isHolding && !wasHoldingAction;
             releasedThisFrame = !isHolding && wasHoldingAction;
             wasHoldingAction = isHolding;
+        }
+
+        static bool IsPointerOverUi(Mouse mouse)
+        {
+            EventSystem es = EventSystem.current;
+            if (es == null)
+            {
+                return false;
+            }
+
+            if (es.IsPointerOverGameObject())
+            {
+                return true;
+            }
+
+            if (mouse == null)
+            {
+                return false;
+            }
+
+            if (cachedPointerEventData == null || cachedPointerEventSystem != es)
+            {
+                cachedPointerEventData = new PointerEventData(es);
+                cachedPointerEventSystem = es;
+            }
+
+            cachedPointerEventData.position = mouse.position.ReadValue();
+            UiRaycastBuffer.Clear();
+            es.RaycastAll(cachedPointerEventData, UiRaycastBuffer);
+            bool hitUi = UiRaycastBuffer.Count > 0;
+            UiRaycastBuffer.Clear();
+            return hitUi;
+        }
+
+        bool TryResolveMouseWaterDirection(Mouse mouse, out Vector3 waterDirection)
+        {
+            waterDirection = facingDirection;
+            if (mouse == null)
+            {
+                return false;
+            }
+
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                return false;
+            }
+
+            FishingConfig cfg = ActiveConfig;
+            Vector2 screenPos = mouse.position.ReadValue();
+            Ray ray = cam.ScreenPointToRay(screenPos);
+            Plane groundPlane = new Plane(Vector3.up, new Vector3(0f, transform.position.y, 0f));
+            if (!groundPlane.Raycast(ray, out float enter) || enter <= 0f)
+            {
+                return false;
+            }
+
+            Vector3 hitPoint = ray.GetPoint(enter);
+            Vector3 delta = hitPoint - transform.position;
+            delta.y = 0f;
+            float dist = delta.magnitude;
+            if (dist < 0.35f)
+            {
+                return false;
+            }
+
+            Vector3 dir = delta / dist;
+            // Require the clicked spot (or a cast along that exact clicked direction) to actually hit water,
+            // and require the clicked point itself to be over water or near the water line along that ray.
+            if (!CoastalWaterSpotDetector.TryFindWaterSpot(transform.position, dir, 0.5f, cfg, out Vector3 detectedWater))
+            {
+                return false;
+            }
+
+            // Ensure the player actually clicked out over the water (not on dry ground behind/beside the shore).
+            float waterDist = Vector3.Distance(
+                new Vector3(transform.position.x, 0f, transform.position.z),
+                new Vector3(detectedWater.x, 0f, detectedWater.z));
+            if (dist + 0.65f < waterDist)
+            {
+                return false;
+            }
+
+            waterDirection = dir;
+            return true;
         }
 
         void UpdateFacingDirection()

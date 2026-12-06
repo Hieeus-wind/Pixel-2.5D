@@ -23,3 +23,13 @@ MonoBehaviour:
     SceneName: 11_CoastalVillage
     DefaultPortalId: from_crossing
     IsUnlocked: 1
+  - ZoneId: whispering_forest
+    DisplayName: Whispering Forest
+    SceneName: 12_WhisperingForest
+    DefaultPortalId: from_village
+    IsUnlocked: 1
+  - ZoneId: sunken_reef_arena
+    DisplayName: Sunken Reef Arena
+    SceneName: 13_SunkenReefArena
+    DefaultPortalId: from_forest
+    IsUnlocked: 1

@@ -25,6 +25,13 @@ namespace Aetherlands.Combat
         /// <summary>(isDowned, remainingSeconds)</summary>
         public static event Action<bool, float> OnLocalDownedChanged;
 
+        /// <summary>
+        /// Optional multiplayer hit router bound by CoastalCombatNetworkBridge:
+        /// (enemy, finalDamage, isCrit, knockback, attackSeqId) -> true if hit registered.
+        /// Keeps Aetherlands.Combat strictly acyclic from Aetherlands.Networking.
+        /// </summary>
+        public static Func<CombatEnemyController, int, bool, Vector3, int, bool> NetworkHitRouter;
+
         public const float DodgeIFrameSeconds = 0.30f;
         public const float DodgeCooldownSeconds = 1.20f;
         public const float DodgeDistanceMeters = 2.60f;
@@ -48,7 +55,6 @@ namespace Aetherlands.Combat
         private float _dodgeCooldownTimer;
         private float _dodgeIFrameTimer;
         private float _postReviveIFrameTimer;
-        private float _potionCooldownTimer;
         private float _afterimageSpawnTimer;
         private float _downedTimer;
 
@@ -66,6 +72,22 @@ namespace Aetherlands.Combat
         public float SpecialCooldownRemaining => _specialCooldownTimer;
         public float DodgeCooldownRemaining => _dodgeCooldownTimer;
 
+        /// <summary>Bonus ATK from equipped gear (fed into CombatDamageRules.ComputeDamage).</summary>
+        public int GearAtkBonus { get; set; }
+
+        /// <summary>Bonus DEF from equipped gear (reduces incoming enemy damage, minimum 1).</summary>
+        public int GearDefBonus { get; set; }
+
+        public CombatCatalog Catalog => catalog;
+
+        public void SetCatalog(CombatCatalog newCatalog)
+        {
+            if (newCatalog != null)
+            {
+                catalog = newCatalog;
+            }
+        }
+
         private void Awake()
         {
             LocalInstance = this;
@@ -74,10 +96,7 @@ namespace Aetherlands.Combat
 
         private void OnEnable()
         {
-            if (LocalInstance == null)
-            {
-                LocalInstance = this;
-            }
+            LocalInstance = this;
             EnsureInitialized();
             SubscribeVitals();
         }
@@ -85,6 +104,10 @@ namespace Aetherlands.Combat
         private void OnDisable()
         {
             UnsubscribeVitals();
+            if (LocalInstance == this)
+            {
+                LocalInstance = null;
+            }
         }
 
         private void OnDestroy()
@@ -99,6 +122,10 @@ namespace Aetherlands.Combat
             if (IsDowned)
             {
                 IsDowned = false;
+                if (travelerView != null)
+                {
+                    travelerView.SetDownedState(false);
+                }
                 OnLocalDownedChanged?.Invoke(false, 0f);
             }
 
@@ -149,7 +176,8 @@ namespace Aetherlands.Combat
                 return;
             }
 
-            int taken = _vitals.Model.TakeDamage(rawDamage);
+            int mitigatedDamage = Mathf.Max(1, rawDamage - Mathf.Max(0, GearDefBonus));
+            int taken = _vitals.Model.TakeDamage(mitigatedDamage);
             if (taken <= 0)
             {
                 return;
@@ -205,10 +233,18 @@ namespace Aetherlands.Combat
                 _lastObservedHp = _vitals.Model.CurrentHp;
             }
 
+            if (travelerView != null)
+            {
+                travelerView.SetDownedState(false);
+                travelerView.PlayReviveAnimation();
+            }
+
             CombatVfxPool vfx = CombatVfxPool.Active;
             if (vfx != null)
             {
-                vfx.PlayVfx(CombatVfxKind.RevivePillar, transform.position + Vector3.up * 0.9f, 0f, 0.55f);
+                Vector3 pos = transform.position;
+                vfx.PlayVfx(CombatVfxKind.ReviveRuneRing, pos, 0f, 0.70f);
+                vfx.PlayVfx(CombatVfxKind.RevivePillar, pos + Vector3.up * 0.9f, 0f, 0.65f);
             }
 
             OnLocalDownedChanged?.Invoke(false, 0f);
@@ -247,7 +283,6 @@ namespace Aetherlands.Combat
                 return;
             }
 
-            HandleQuickPotionInput();
             HandleDodgeInput();
             HandleAttackAndSpecialInput();
         }
@@ -258,7 +293,6 @@ namespace Aetherlands.Combat
             if (_specialCooldownTimer > 0f) _specialCooldownTimer = Mathf.Max(0f, _specialCooldownTimer - dt);
             if (_dodgeCooldownTimer > 0f) _dodgeCooldownTimer = Mathf.Max(0f, _dodgeCooldownTimer - dt);
             if (_postReviveIFrameTimer > 0f) _postReviveIFrameTimer = Mathf.Max(0f, _postReviveIFrameTimer - dt);
-            if (_potionCooldownTimer > 0f) _potionCooldownTimer = Mathf.Max(0f, _potionCooldownTimer - dt);
         }
 
         private void UpdateDodgeRollMotion(float dt)
@@ -317,39 +351,6 @@ namespace Aetherlands.Combat
             _dodgeIFrameTimer = DodgeIFrameSeconds;
             _dodgeCooldownTimer = DodgeCooldownSeconds;
             _afterimageSpawnTimer = 0f;
-        }
-
-        private void HandleQuickPotionInput()
-        {
-            Keyboard kb = Keyboard.current;
-            if (kb == null || _potionCooldownTimer > 0f || !kb.fKey.wasPressedThisFrame)
-            {
-                return;
-            }
-
-            if (_inventory == null || _vitals == null)
-            {
-                return;
-            }
-
-            if (_vitals.Model.CurrentHp < _vitals.Model.MaxHp
-                && _inventory.Model.GetCount(ItemIds.CoastalPotion) > 0)
-            {
-                if (_inventory.Model.TryRemoveItem(ItemIds.CoastalPotion, 1))
-                {
-                    _vitals.ConsumePotionEffect(out _, out _);
-                    _potionCooldownTimer = PotionCooldownSeconds;
-                }
-            }
-            else if (_vitals.Model.CurrentMana < _vitals.Model.MaxMana
-                     && _inventory.Model.GetCount(CombatItemIds.ManaElixir) > 0)
-            {
-                if (_inventory.Model.TryRemoveItem(CombatItemIds.ManaElixir, 1))
-                {
-                    _vitals.Model.RestoreMana(40);
-                    _potionCooldownTimer = PotionCooldownSeconds;
-                }
-            }
         }
 
         private void HandleAttackAndSpecialInput()
@@ -571,7 +572,7 @@ namespace Aetherlands.Combat
                 DamageResult result = CombatDamageRules.ComputeDamage(
                     weaponBase,
                     attackerLevel,
-                    gearAtk: 0,
+                    gearAtk: Mathf.Max(0, GearAtkBonus),
                     targetDef: enemy.Stats.Defense,
                     critChance: critChance,
                     critMult: critMult,
@@ -580,7 +581,11 @@ namespace Aetherlands.Combat
                     dir: dirToEnemy,
                     rng: _rng);
 
-                if (enemy.ApplyAuthoritativeDamage(result.FinalDamage, result.IsCrit, result.KnockbackVector, seqId))
+                bool hitApplied = NetworkHitRouter != null
+                    ? NetworkHitRouter.Invoke(enemy, result.FinalDamage, result.IsCrit, result.KnockbackVector, seqId)
+                    : enemy.ApplyAuthoritativeDamage(result.FinalDamage, result.IsCrit, result.KnockbackVector, seqId);
+
+                if (hitApplied)
                 {
                     hits++;
                 }
@@ -601,6 +606,19 @@ namespace Aetherlands.Combat
             if (travelerMotor != null)
             {
                 travelerMotor.enabled = false;
+            }
+
+            if (travelerView != null)
+            {
+                travelerView.SetDownedState(true);
+            }
+
+            CombatVfxPool vfx = CombatVfxPool.Active;
+            if (vfx != null)
+            {
+                Vector3 pos = transform.position;
+                vfx.PlayVfx(CombatVfxKind.DustPuff, pos + Vector3.up * 0.15f, 0f, 0.42f);
+                vfx.PlayVfx(CombatVfxKind.DeathSoulWisp, pos + Vector3.up * 0.55f, 0f, 0.95f);
             }
 
             OnLocalDownedChanged?.Invoke(true, _downedTimer);
@@ -637,10 +655,18 @@ namespace Aetherlands.Combat
                 _lastObservedMana = _vitals.Model.CurrentMana;
             }
 
+            if (travelerView != null)
+            {
+                travelerView.SetDownedState(false);
+                travelerView.PlayReviveAnimation();
+            }
+
             CombatVfxPool vfx = CombatVfxPool.Active;
             if (vfx != null)
             {
-                vfx.PlayVfx(CombatVfxKind.RevivePillar, transform.position + Vector3.up * 0.9f, 0f, 0.55f);
+                Vector3 pos = transform.position;
+                vfx.PlayVfx(CombatVfxKind.ReviveRuneRing, pos, 0f, 0.70f);
+                vfx.PlayVfx(CombatVfxKind.RevivePillar, pos + Vector3.up * 0.9f, 0f, 0.65f);
             }
 
             OnLocalDownedChanged?.Invoke(false, 0f);

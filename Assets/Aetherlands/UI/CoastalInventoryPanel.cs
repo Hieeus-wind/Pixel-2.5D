@@ -1,4 +1,7 @@
 using System;
+using System.Text;
+using Aetherlands.Audio;
+using Aetherlands.Coast;
 using Aetherlands.Economy;
 using Aetherlands.Vitals;
 using UnityEngine;
@@ -32,12 +35,37 @@ namespace Aetherlands.UI
         readonly UnityEngine.UI.Text footerGoldText;
         readonly UnityEngine.UI.Text footerXpText;
 
-        readonly UnityEngine.UI.Image rodEquipIcon;
-        readonly UnityEngine.UI.Image rodEquipSilhouette;
-        readonly UnityEngine.UI.Image charmEquipIcon;
-        readonly UnityEngine.UI.Image charmEquipSilhouette;
+        readonly UnityEngine.UI.Image weaponEquipIcon;
+        readonly UnityEngine.UI.Image weaponEquipSilhouette;
+        readonly UnityEngine.UI.Image armorEquipIcon;
+        readonly UnityEngine.UI.Image armorEquipSilhouette;
+        readonly UnityEngine.UI.Image accessoryEquipIcon;
+        readonly UnityEngine.UI.Image accessoryEquipSilhouette;
         readonly UnityEngine.UI.Image ringCharmIcon;
         readonly UnityEngine.UI.Image ringCharmSilhouette;
+
+        // Right pane Bag vs Craft view containers & tabs
+        readonly GameObject bagContentRoot;
+        readonly GameObject craftContentRoot;
+        readonly UnityEngine.UI.Image bagTabBg;
+        readonly UnityEngine.UI.Text bagTabLabel;
+        readonly UnityEngine.UI.Image craftTabBg;
+        readonly UnityEngine.UI.Text craftTabLabel;
+        readonly UnityEngine.UI.Text shopTabLabel;
+        readonly UnityEngine.UI.Text tradeTabLabel;
+        readonly UnityEngine.UI.Text tabHintLabel;
+        readonly UnityEngine.UI.Text craftStatusText;
+        readonly CraftRowWidgets[] craftRows;
+
+        struct CraftRowWidgets
+        {
+            public CraftingRecipeDefinition Recipe;
+            public UnityEngine.UI.Text NameText;
+            public UnityEngine.UI.Text IngredientText;
+            public UnityEngine.UI.Button CraftButton;
+            public UnityEngine.UI.Text CraftButtonLabel;
+            public UnityEngine.UI.Image CraftButtonImage;
+        }
 
         // Right pane 4x9 inventory slots
         readonly UnityEngine.UI.Image[] slotIcons = new UnityEngine.UI.Image[TotalSlots];
@@ -50,11 +78,15 @@ namespace Aetherlands.UI
         readonly UnityEngine.UI.Text detailMeta;
         readonly UnityEngine.UI.Text detailDescription;
         readonly UnityEngine.UI.Button useButton;
+        readonly UnityEngine.UI.Text useButtonLabel;
         readonly Action<int> onUseSlotClicked;
+        readonly StringBuilder ingredientSb = new StringBuilder(96);
 
         PlayerInventory boundInventory;
         PlayerVitals boundVitals;
         int selectedSlotIndex = -1;
+        bool isCraftTabActive;
+        bool selectedItemIsEquippable;
 
         public bool IsOpen => rootObj.activeSelf;
 
@@ -107,13 +139,13 @@ namespace Aetherlands.UI
             CoastalUiFactory.Stretch(bodyRect, 10f, 8f, 10f, 28f);
 
             var previewLvPill = CoastalUiFactory.CreatePanel("PreviewLevelPill", previewBox.transform, sprites.LevelBadge, UnityEngine.UI.Image.Type.Sliced, false, out var lvPillRect);
-            CoastalUiFactory.SetTopLeft(lvPillRect, 7f, -7f, 40f, 20f);
+            CoastalUiFactory.SetTopLeft(lvPillRect, 7f, -7f, 46f, 20f);
 
             previewLevelText = CoastalUiFactory.CreateText(
                 "PreviewLevel",
                 previewLvPill.transform,
                 font,
-                "Lv.1",
+                GameLocalization.TF("Lv.{0}", "Cấp {0}", 1),
                 11,
                 CoastalUiPixelArt.LanternGlow,
                 TextAnchor.MiddleCenter,
@@ -137,9 +169,9 @@ namespace Aetherlands.UI
             equipGrid.constraintCount = 2;
 
             CreateEquipSlot(equipGridGo.transform, "EquipHat", sprites.SilhouetteHat, out _, out _);
-            CreateEquipSlot(equipGridGo.transform, "EquipTool", sprites.SilhouetteRod, out rodEquipSilhouette, out rodEquipIcon);
-            CreateEquipSlot(equipGridGo.transform, "EquipTunic", sprites.SilhouetteTunic, out _, out _);
-            CreateEquipSlot(equipGridGo.transform, "EquipCharm", sprites.SilhouetteRing, out charmEquipSilhouette, out charmEquipIcon);
+            CreateEquipSlot(equipGridGo.transform, "EquipWeapon", sprites.SilhouetteRod, out weaponEquipSilhouette, out weaponEquipIcon, () => HandleUnequipSlot(EquipmentSlotType.Weapon));
+            CreateEquipSlot(equipGridGo.transform, "EquipArmor", sprites.SilhouetteTunic, out armorEquipSilhouette, out armorEquipIcon, () => HandleUnequipSlot(EquipmentSlotType.Armor));
+            CreateEquipSlot(equipGridGo.transform, "EquipAccessory", sprites.SilhouetteRing, out accessoryEquipSilhouette, out accessoryEquipIcon, () => HandleUnequipSlot(EquipmentSlotType.Accessory));
             CreateEquipSlot(equipGridGo.transform, "EquipLegs", sprites.SilhouetteLegs, out _, out _);
             CreateEquipSlot(equipGridGo.transform, "EquipSpare1", sprites.SilhouetteTunic, out _, out _);
             CreateEquipSlot(equipGridGo.transform, "EquipBoots", sprites.SilhouetteBoots, out _, out _);
@@ -162,7 +194,8 @@ namespace Aetherlands.UI
 
             for (int i = 0; i < 4; i++)
             {
-                var slotGo = CreateEquipSlot(charmRowGo.transform, "Accessory_" + i, sprites.SilhouetteRing, out var sil, out var ic);
+                Action unequipClick = i == 0 ? (Action)(() => HandleUnequipSlot(EquipmentSlotType.Accessory)) : null;
+                var slotGo = CreateEquipSlot(charmRowGo.transform, "Accessory_" + i, sprites.SilhouetteRing, out var sil, out var ic, unequipClick);
                 slotGo.GetComponent<RectTransform>().sizeDelta = new Vector2(50f, 48f);
                 if (i == 0)
                 {
@@ -185,7 +218,7 @@ namespace Aetherlands.UI
             var xpStrip = CoastalUiFactory.CreatePanel("FooterXpStrip", leftPane.transform, sprites.SilverHeader, UnityEngine.UI.Image.Type.Sliced, false, out var xpStripRect);
             CoastalUiFactory.SetTopLeft(xpStripRect, 12f, -366f, 212f, 24f);
 
-            footerXpText = CoastalUiFactory.CreateText("FooterXpText", xpStrip.transform, font, "Lv.1  |  XP 0 / 100", 11, CoastalUiPixelArt.XpGreenLight, TextAnchor.MiddleCenter, FontStyle.Bold, false, true);
+            footerXpText = CoastalUiFactory.CreateText("FooterXpText", xpStrip.transform, font, GameLocalization.TF("Lv.{0}  |  XP 0 / 100", "Cấp {0}  |  XP 0 / 100", 1), 11, CoastalUiPixelArt.XpGreenLight, TextAnchor.MiddleCenter, FontStyle.Bold, false, true);
             CoastalUiFactory.Stretch(footerXpText.rectTransform, 6f, 1f, 6f, 1f);
 
             // Bottom-center tiny silver diamond accent on Left Pane.
@@ -220,9 +253,14 @@ namespace Aetherlands.UI
             closeRect.anchoredPosition = new Vector2(6f, 6f);
             closeRect.sizeDelta = new Vector2(24f, 24f);
 
+            // Bag content container (4x9 Grid + Tooltip Strip).
+            bagContentRoot = new GameObject("BagContentRoot", typeof(RectTransform));
+            bagContentRoot.transform.SetParent(rightPane.transform, false);
+            CoastalUiFactory.Stretch(bagContentRoot.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
+
             // 4 rows x 9 columns = 36 recessed dark-navy slots (Row 0 = Hotbar 0..8, Rows 1..3 = Backpack 9..35).
             var gridGo = new GameObject("InventoryGrid_4x9");
-            gridGo.transform.SetParent(rightPane.transform, false);
+            gridGo.transform.SetParent(bagContentRoot.transform, false);
             var gridRect = gridGo.AddComponent<RectTransform>();
             CoastalUiFactory.SetTopLeft(gridRect, 18f, -16f, 482f, 212f);
 
@@ -239,7 +277,7 @@ namespace Aetherlands.UI
             }
 
             // Compact Item Tooltip Strip below the 4x9 grid with generous top/side padding.
-            var tooltipBox = CoastalUiFactory.CreatePanel("TooltipStrip", rightPane.transform, sprites.SlateInnerBox, UnityEngine.UI.Image.Type.Sliced, false, out var tipRect);
+            var tooltipBox = CoastalUiFactory.CreatePanel("TooltipStrip", bagContentRoot.transform, sprites.SlateInnerBox, UnityEngine.UI.Image.Type.Sliced, false, out var tipRect);
             CoastalUiFactory.SetTopLeft(tipRect, 18f, -236f, 482f, 68f);
 
             var tipIconFrame = CoastalUiFactory.CreatePanel("TipIconFrame", tooltipBox.transform, sprites.RecessedSlot, UnityEngine.UI.Image.Type.Sliced, false, out var tipIconFrameRect);
@@ -255,14 +293,14 @@ namespace Aetherlands.UI
             detailIcon.enabled = false;
             CoastalUiFactory.Stretch(tipIconRect, 5f, 5f, 5f, 5f);
 
-            detailName = CoastalUiFactory.CreateText("DetailName", tooltipBox.transform, font, "Select an Item", 14, CoastalUiPixelArt.SelectIceWhite, TextAnchor.UpperLeft, FontStyle.Bold, false, true);
+            detailName = CoastalUiFactory.CreateText("DetailName", tooltipBox.transform, font, GameLocalization.T("Select an Item", "Chọn vật phẩm"), 14, CoastalUiPixelArt.SelectIceWhite, TextAnchor.UpperLeft, FontStyle.Bold, false, true);
             CoastalUiFactory.SetTopLeft(detailName.rectTransform, 62f, -9f, 230f, 20f);
 
             detailMeta = CoastalUiFactory.CreateText(
                 "DetailMeta",
                 tooltipBox.transform,
                 font,
-                "36-Slot Pack",
+                GameLocalization.T("36-Slot Pack", "Túi 36 Ô"),
                 12,
                 CoastalUiPixelArt.LanternGlow,
                 TextAnchor.UpperRight,
@@ -303,29 +341,91 @@ namespace Aetherlands.UI
                 "[Use]",
                 12,
                 CoastalUiPixelArt.SelectIceWhite,
-                HandleUseClicked,
+                HandleUseOrEquipClicked,
                 out var useRect,
-                out _);
+                out useButtonLabel);
             useRect.anchorMin = new Vector2(1f, 0f);
             useRect.anchorMax = new Vector2(1f, 0f);
             useRect.pivot = new Vector2(1f, 0f);
             useRect.anchoredPosition = new Vector2(-10f, 8f);
-            useRect.sizeDelta = new Vector2(78f, 26f);
+            useRect.sizeDelta = new Vector2(82f, 26f);
             useButton.gameObject.SetActive(false);
 
-            // Bottom Tab Strip (Backpack = active, Anvil = Shop, Speech = Trade/Room) with crisp contrast.
+            // Craft content container (hidden until Craft tab is selected).
+            craftContentRoot = new GameObject("CraftContentRoot", typeof(RectTransform));
+            craftContentRoot.transform.SetParent(rightPane.transform, false);
+            CoastalUiFactory.Stretch(craftContentRoot.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
+
+            CraftingRecipeDefinition[] recipes = CraftingCatalog.DefaultRecipes;
+            craftRows = new CraftRowWidgets[recipes.Length];
+            for (int i = 0; i < recipes.Length; i++)
+            {
+                CraftingRecipeDefinition recipe = recipes[i];
+                float rowY = -16f - i * 43f;
+                var rowBg = CoastalUiFactory.CreatePanel("CraftRow_" + recipe.RecipeId, craftContentRoot.transform, sprites.SlateInnerBox, UnityEngine.UI.Image.Type.Sliced, false, out var rowRect);
+                CoastalUiFactory.SetTopLeft(rowRect, 18f, rowY, 482f, 40f);
+
+                var iconFrame = CoastalUiFactory.CreatePanel("IconFrame", rowBg.transform, sprites.RecessedSlot, UnityEngine.UI.Image.Type.Sliced, false, out var ifr);
+                CoastalUiFactory.SetTopLeft(ifr, 6f, -4f, 32f, 32f);
+                var iconGo = CoastalUiFactory.CreatePanel("Icon", iconFrame.transform, sprites.GetItemIcon(recipe.OutputItemId), UnityEngine.UI.Image.Type.Simple, false, out var ir);
+                iconGo.GetComponent<UnityEngine.UI.Image>().preserveAspect = true;
+                CoastalUiFactory.Stretch(ir, 3f, 3f, 3f, 3f);
+
+                var nameTxt = CoastalUiFactory.CreateText("Name", rowBg.transform, font, GameLocalization.GetItemName(recipe.OutputItemId, recipe.DisplayName), 12, CoastalUiPixelArt.SelectIceWhite, TextAnchor.UpperLeft, FontStyle.Bold, false, true);
+                CoastalUiFactory.SetTopLeft(nameTxt.rectTransform, 44f, -4f, 210f, 16f);
+
+                var ingTxt = CoastalUiFactory.CreateText("Ingredients", rowBg.transform, font, string.Empty, 10, CoastalUiPixelArt.MutedText, TextAnchor.LowerLeft, FontStyle.Normal, false, true);
+                CoastalUiFactory.SetTopLeft(ingTxt.rectTransform, 44f, -20f, 352f, 16f);
+
+                string capturedRecipeId = recipe.RecipeId;
+                var craftBtn = CoastalUiFactory.CreateButton(
+                    "CraftBtn_" + recipe.RecipeId,
+                    rowBg.transform,
+                    sprites.TealButton,
+                    font,
+                    GameLocalization.T("[Craft]", "[Chế tạo]"),
+                    11,
+                    CoastalUiPixelArt.SelectIceWhite,
+                    () => HandleCraftRecipeClicked(capturedRecipeId),
+                    out var cbRect,
+                    out var cbLabel);
+                cbRect.anchorMin = new Vector2(1f, 0.5f);
+                cbRect.anchorMax = new Vector2(1f, 0.5f);
+                cbRect.pivot = new Vector2(1f, 0.5f);
+                cbRect.anchoredPosition = new Vector2(-8f, 0f);
+                cbRect.sizeDelta = new Vector2(78f, 26f);
+
+                craftRows[i] = new CraftRowWidgets
+                {
+                    Recipe = recipe,
+                    NameText = nameTxt,
+                    IngredientText = ingTxt,
+                    CraftButton = craftBtn,
+                    CraftButtonLabel = cbLabel,
+                    CraftButtonImage = craftBtn.GetComponent<UnityEngine.UI.Image>()
+                };
+            }
+
+            var craftStatusBox = CoastalUiFactory.CreatePanel("CraftStatusStrip", craftContentRoot.transform, sprites.RecessedSlot, UnityEngine.UI.Image.Type.Sliced, false, out var csRect);
+            CoastalUiFactory.SetTopLeft(csRect, 18f, -276f, 482f, 28f);
+            craftStatusText = CoastalUiFactory.CreateText("CraftStatusText", craftStatusBox.transform, font, GameLocalization.T("Gather forest materials to forge gear & tonics.", "Thu thập nguyên liệu rừng để chế tạo trang bị & thuốc."), 11, CoastalUiPixelArt.MintFoam, TextAnchor.MiddleLeft, FontStyle.Bold, false, true);
+            CoastalUiFactory.Stretch(craftStatusText.rectTransform, 10f, 2f, 10f, 2f);
+            craftContentRoot.SetActive(false);
+
+            // Bottom Tab Strip (Bag, Craft, Shop, Trade) with crisp contrast.
             var tabTray = CoastalUiFactory.CreatePanel("BottomTabTray", rightPane.transform, sprites.SlateInnerBox, UnityEngine.UI.Image.Type.Sliced, false, out var trayRect);
             CoastalUiFactory.SetTopLeft(trayRect, 14f, -312f, 490f, 68f);
 
-            CreateIconTab(tabTray.transform, "BagTab", sprites.TabActiveButton, sprites.BackpackTabIcon, "Bag", 8f, true, null);
-            CreateIconTab(tabTray.transform, "ShopTab", sprites.TabInactiveButton, sprites.AnvilTabIcon, "Shop", 78f, false, onOpenShopTab);
-            CreateIconTab(tabTray.transform, "TradeTab", sprites.TabInactiveButton, sprites.SocialTabIcon, "Trade", 148f, false, onOpenTradeTab);
+            CreateIconTab(tabTray.transform, "BagTab", sprites.TabActiveButton, sprites.BackpackTabIcon, GameLocalization.T("Bag", "Túi"), 8f, true, () => SetCraftTabActive(false), out bagTabBg, out bagTabLabel);
+            CreateIconTab(tabTray.transform, "CraftTab", sprites.TabInactiveButton, sprites.AnvilTabIcon, GameLocalization.T("Craft", "Chế tạo"), 70f, false, () => SetCraftTabActive(true), out craftTabBg, out craftTabLabel);
+            CreateIconTab(tabTray.transform, "ShopTab", sprites.TabInactiveButton, sprites.DollarCoinIcon, GameLocalization.T("Shop", "Chợ"), 132f, false, onOpenShopTab, out _, out shopTabLabel);
+            CreateIconTab(tabTray.transform, "TradeTab", sprites.TabInactiveButton, sprites.SocialTabIcon, GameLocalization.T("Trade", "Giao dịch"), 194f, false, onOpenTradeTab, out _, out tradeTabLabel);
 
-            var tabHint = CoastalUiFactory.CreateText("TabHint", tabTray.transform, font, "[1-9] Hotbar  |  [B] Shop  |  [T] Trade  |  [Esc] Close", 11, CoastalUiPixelArt.MutedText, TextAnchor.MiddleRight, FontStyle.Bold, true);
-            tabHint.rectTransform.anchorMin = new Vector2(0f, 0f);
-            tabHint.rectTransform.anchorMax = new Vector2(1f, 1f);
-            tabHint.rectTransform.offsetMin = new Vector2(220f, 6f);
-            tabHint.rectTransform.offsetMax = new Vector2(-12f, -6f);
+            tabHintLabel = CoastalUiFactory.CreateText("TabHint", tabTray.transform, font, GameLocalization.T("[1-9] Hotbar | [B] Shop | [Esc] Close", "[1-9] Phím tắt | [B] Chợ | [Esc] Đóng"), 11, CoastalUiPixelArt.MutedText, TextAnchor.MiddleRight, FontStyle.Bold, true);
+            tabHintLabel.rectTransform.anchorMin = new Vector2(0f, 0f);
+            tabHintLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
+            tabHintLabel.rectTransform.offsetMin = new Vector2(256f, 6f);
+            tabHintLabel.rectTransform.offsetMax = new Vector2(-10f, -6f);
 
             rootObj.SetActive(false);
         }
@@ -335,9 +435,19 @@ namespace Aetherlands.UI
             string name,
             Sprite silhouetteSprite,
             out UnityEngine.UI.Image silhouetteImg,
-            out UnityEngine.UI.Image itemIconImg)
+            out UnityEngine.UI.Image itemIconImg,
+            Action onClicked = null)
         {
-            var slotGo = CoastalUiFactory.CreatePanel(name, parent, sprites.EquipmentSlot, UnityEngine.UI.Image.Type.Sliced, false, out _);
+            GameObject slotGo;
+            if (onClicked != null)
+            {
+                var btn = CoastalUiFactory.CreateButton(name, parent, sprites.EquipmentSlot, font, null, 11, Color.white, onClicked, out _, out _);
+                slotGo = btn.gameObject;
+            }
+            else
+            {
+                slotGo = CoastalUiFactory.CreatePanel(name, parent, sprites.EquipmentSlot, UnityEngine.UI.Image.Type.Sliced, false, out _);
+            }
 
             var silGo = CoastalUiFactory.CreatePanel("Silhouette", slotGo.transform, silhouetteSprite, UnityEngine.UI.Image.Type.Simple, false, out var silRect);
             silhouetteImg = silGo.GetComponent<UnityEngine.UI.Image>();
@@ -381,21 +491,32 @@ namespace Aetherlands.UI
             return val;
         }
 
-        void CreateIconTab(Transform parent, string name, Sprite bgSprite, Sprite iconSprite, string label, float xOffset, bool isActive, Action onClick)
+        void CreateIconTab(
+            Transform parent,
+            string name,
+            Sprite bgSprite,
+            Sprite iconSprite,
+            string label,
+            float xOffset,
+            bool isActive,
+            Action onClick,
+            out UnityEngine.UI.Image bgImage,
+            out UnityEngine.UI.Text capLabel)
         {
             var btn = CoastalUiFactory.CreateButton(name, parent, bgSprite, font, null, 11, CoastalUiPixelArt.InkOutline, onClick, out var rect, out _);
+            bgImage = btn.GetComponent<UnityEngine.UI.Image>();
             rect.anchorMin = new Vector2(0f, 0.5f);
             rect.anchorMax = new Vector2(0f, 0.5f);
             rect.pivot = new Vector2(0f, 0.5f);
             rect.anchoredPosition = new Vector2(xOffset, 0f);
-            rect.sizeDelta = new Vector2(64f, 52f);
+            rect.sizeDelta = new Vector2(58f, 52f);
 
             var iconGo = CoastalUiFactory.CreatePanel("TabIcon", btn.transform, iconSprite, UnityEngine.UI.Image.Type.Simple, false, out var iconRect);
             iconGo.GetComponent<UnityEngine.UI.Image>().preserveAspect = true;
             CoastalUiFactory.SetTopCenter(iconRect, -5f, 24f, 24f);
 
             Color labelColor = isActive ? (Color)CoastalUiPixelArt.InkOutline : (Color)CoastalUiPixelArt.SelectIceWhite;
-            var cap = CoastalUiFactory.CreateText(
+            capLabel = CoastalUiFactory.CreateText(
                 "TabCap",
                 btn.transform,
                 font,
@@ -408,7 +529,7 @@ namespace Aetherlands.UI
                 false,
                 HorizontalWrapMode.Overflow,
                 VerticalWrapMode.Overflow);
-            CoastalUiFactory.Stretch(cap.rectTransform, 4f, 5f, 4f, 30f);
+            CoastalUiFactory.Stretch(capLabel.rectTransform, 4f, 5f, 4f, 30f);
         }
 
         void CreateSlotWidget(Transform parent, int slotIndex, string badgeLabel)
@@ -466,6 +587,38 @@ namespace Aetherlands.UI
             }
         }
 
+        public void RefreshLocalization(PlayerInventory inventory, PlayerVitals vitals = null)
+        {
+            if (bagTabLabel != null) bagTabLabel.text = GameLocalization.T("Bag", "Túi");
+            if (craftTabLabel != null) craftTabLabel.text = GameLocalization.T("Craft", "Chế tạo");
+            if (shopTabLabel != null) shopTabLabel.text = GameLocalization.T("Shop", "Chợ");
+            if (tradeTabLabel != null) tradeTabLabel.text = GameLocalization.T("Trade", "Giao dịch");
+            if (tabHintLabel != null) tabHintLabel.text = GameLocalization.T("[1-9] Hotbar | [B] Shop | [Esc] Close", "[1-9] Phím tắt | [B] Chợ | [Esc] Đóng");
+
+            if (craftRows != null)
+            {
+                for (int i = 0; i < craftRows.Length; i++)
+                {
+                    if (craftRows[i].NameText != null)
+                    {
+                        craftRows[i].NameText.text = GameLocalization.GetItemName(craftRows[i].Recipe.OutputItemId, craftRows[i].Recipe.DisplayName);
+                    }
+                    if (craftRows[i].CraftButtonLabel != null)
+                    {
+                        craftRows[i].CraftButtonLabel.text = GameLocalization.T("[Craft]", "[Chế tạo]");
+                    }
+                }
+            }
+
+            if (craftStatusText != null)
+            {
+                craftStatusText.text = GameLocalization.T("Gather forest materials to forge gear & tonics.", "Thu thập nguyên liệu rừng để chế tạo trang bị & thuốc.");
+                craftStatusText.color = CoastalUiPixelArt.MintFoam;
+            }
+
+            Refresh(inventory, vitals);
+        }
+
         public void Refresh(PlayerInventory inventory, PlayerVitals vitals = null)
         {
             boundInventory = inventory;
@@ -478,7 +631,7 @@ namespace Aetherlands.UI
             // Update Left Pane Character Stats & Footer.
             footerGoldText.text = model.Gold.ToString("N0");
             RefreshCharacterStats();
-            RefreshEquipmentDisplay(model);
+            RefreshEquipmentDisplay(inventory);
 
             // Update Right Pane 4x9 Inventory Grid.
             for (int i = 0; i < TotalSlots; i++)
@@ -504,50 +657,184 @@ namespace Aetherlands.UI
             }
 
             RefreshDetails();
+            if (isCraftTabActive)
+            {
+                RefreshCraftRows();
+            }
         }
 
         void RefreshCharacterStats()
         {
+            GearStats gear = boundInventory != null ? boundInventory.GetTotalEquipmentStats() : GearStats.Zero;
+
             if (boundVitals != null)
             {
                 boundVitals.EnsureInitialized();
                 PlayerVitalsModel vm = boundVitals.Model;
-                previewLevelText.text = string.Concat("Lv.", vm.Level.ToString());
-                atkValueText.text = (10 + vm.Level * 5).ToString();
-                defValueText.text = (8 + vm.Level * 4).ToString();
-                footerHpText.text = string.Concat(vm.CurrentHp.ToString(), "/", vm.MaxHp.ToString());
-                footerManaText.text = string.Concat(vm.CurrentMana.ToString(), "/", vm.MaxMana.ToString());
+                previewLevelText.text = GameLocalization.TF("Lv.{0}", "Cấp {0}", vm.Level);
+                atkValueText.text = (10 + vm.Level * 5 + gear.AtkBonus).ToString();
+                defValueText.text = (8 + vm.Level * 4 + gear.DefBonus).ToString();
+                footerHpText.text = string.Concat(vm.CurrentHp.ToString(), "/", (vm.MaxHp + gear.MaxHpBonus).ToString());
+                footerManaText.text = string.Concat(vm.CurrentMana.ToString(), "/", (vm.MaxMana + gear.MaxManaBonus).ToString());
                 footerXpText.text = vm.IsMaxLevel
-                    ? string.Concat("Lv.", vm.Level.ToString(), "  |  XP MAX")
-                    : string.Concat("Lv.", vm.Level.ToString(), "  |  XP ", vm.CurrentXp.ToString(), " / ", vm.XpToNextLevel.ToString());
+                    ? GameLocalization.TF("Lv.{0}  |  XP MAX", "Cấp {0}  |  XP TỐI ĐA", vm.Level)
+                    : GameLocalization.TF("Lv.{0}  |  XP {1} / {2}", "Cấp {0}  |  XP {1} / {2}", vm.Level, vm.CurrentXp, vm.XpToNextLevel);
             }
             else
             {
-                previewLevelText.text = "Lv.1";
-                atkValueText.text = "15";
-                defValueText.text = "12";
-                footerHpText.text = "100/100";
-                footerManaText.text = "60/60";
-                footerXpText.text = "Lv.1  |  XP 0 / 100";
+                previewLevelText.text = GameLocalization.TF("Lv.{0}", "Cấp {0}", 1);
+                atkValueText.text = (15 + gear.AtkBonus).ToString();
+                defValueText.text = (12 + gear.DefBonus).ToString();
+                footerHpText.text = string.Concat("100/", (100 + gear.MaxHpBonus).ToString());
+                footerManaText.text = string.Concat("60/", (60 + gear.MaxManaBonus).ToString());
+                footerXpText.text = GameLocalization.TF("Lv.{0}  |  XP 0 / 100", "Cấp {0}  |  XP 0 / 100", 1);
             }
         }
 
-        void RefreshEquipmentDisplay(InventoryModel model)
+        void RefreshEquipmentDisplay(PlayerInventory inventory)
         {
-            bool hasRod = model.GetCount(ItemIds.FishingRod) > 0;
-            rodEquipIcon.sprite = hasRod ? sprites.GetItemIcon(ItemIds.FishingRod) : null;
-            rodEquipIcon.enabled = hasRod;
-            rodEquipSilhouette.enabled = !hasRod;
+            EquipmentModel equip = inventory.Equipment;
 
-            bool hasCharm = model.GetCount(ItemIds.LanternCharm) > 0;
-            Sprite charmSprite = hasCharm ? sprites.GetItemIcon(ItemIds.LanternCharm) : null;
-            charmEquipIcon.sprite = charmSprite;
-            charmEquipIcon.enabled = hasCharm;
-            charmEquipSilhouette.enabled = !hasCharm;
+            string weaponId = equip.EquippedWeaponId;
+            bool hasWeapon = !string.IsNullOrEmpty(weaponId);
+            weaponEquipIcon.sprite = hasWeapon ? sprites.GetItemIcon(weaponId) : null;
+            weaponEquipIcon.enabled = hasWeapon;
+            weaponEquipSilhouette.enabled = !hasWeapon;
 
-            ringCharmIcon.sprite = charmSprite;
-            ringCharmIcon.enabled = hasCharm;
-            ringCharmSilhouette.enabled = !hasCharm;
+            string armorId = equip.EquippedArmorId;
+            bool hasArmor = !string.IsNullOrEmpty(armorId);
+            armorEquipIcon.sprite = hasArmor ? sprites.GetItemIcon(armorId) : null;
+            armorEquipIcon.enabled = hasArmor;
+            armorEquipSilhouette.enabled = !hasArmor;
+
+            string accessoryId = equip.EquippedAccessoryId;
+            bool hasAccessory = !string.IsNullOrEmpty(accessoryId);
+            Sprite accSprite = hasAccessory ? sprites.GetItemIcon(accessoryId) : null;
+            accessoryEquipIcon.sprite = accSprite;
+            accessoryEquipIcon.enabled = hasAccessory;
+            accessoryEquipSilhouette.enabled = !hasAccessory;
+
+            ringCharmIcon.sprite = accSprite;
+            ringCharmIcon.enabled = hasAccessory;
+            ringCharmSilhouette.enabled = !hasAccessory;
+        }
+
+        void SetCraftTabActive(bool craftActive)
+        {
+            isCraftTabActive = craftActive;
+            if (bagContentRoot != null) bagContentRoot.SetActive(!craftActive);
+            if (craftContentRoot != null) craftContentRoot.SetActive(craftActive);
+
+            if (bagTabBg != null) bagTabBg.sprite = craftActive ? sprites.TabInactiveButton : sprites.TabActiveButton;
+            if (bagTabLabel != null) bagTabLabel.color = craftActive ? (Color)CoastalUiPixelArt.SelectIceWhite : (Color)CoastalUiPixelArt.InkOutline;
+            if (craftTabBg != null) craftTabBg.sprite = craftActive ? sprites.TabActiveButton : sprites.TabInactiveButton;
+            if (craftTabLabel != null) craftTabLabel.color = craftActive ? (Color)CoastalUiPixelArt.InkOutline : (Color)CoastalUiPixelArt.SelectIceWhite;
+
+            CoastalAudioManager.Instance?.PlaySfx(SfxKind.UiClick);
+            if (craftActive)
+            {
+                RefreshCraftRows();
+            }
+        }
+
+        void RefreshCraftRows()
+        {
+            if (boundInventory == null || craftRows == null) return;
+            InventoryModel model = boundInventory.Model;
+            ItemCatalog catalog = boundInventory.Catalog;
+
+            for (int i = 0; i < craftRows.Length; i++)
+            {
+                CraftRowWidgets row = craftRows[i];
+                bool canCraft = CraftingRules.CanCraft(model, row.Recipe, out _, catalog);
+
+                if (row.NameText != null)
+                {
+                    row.NameText.text = GameLocalization.GetItemName(row.Recipe.OutputItemId, row.Recipe.DisplayName);
+                }
+                if (row.CraftButtonLabel != null)
+                {
+                    row.CraftButtonLabel.text = GameLocalization.T("[Craft]", "[Chế tạo]");
+                }
+
+                ingredientSb.Length = 0;
+                for (int k = 0; k < row.Recipe.Ingredients.Length; k++)
+                {
+                    if (k > 0) ingredientSb.Append(", ");
+                    CraftingIngredient ing = row.Recipe.Ingredients[k];
+                    int have = model.GetCount(ing.ItemId);
+                    string shortName = ing.ItemId;
+                    if (catalog != null && catalog.TryGetSpec(ing.ItemId, out ItemSpec ingSpec))
+                    {
+                        shortName = ingSpec.DisplayName;
+                    }
+                    shortName = GameLocalization.GetItemName(ing.ItemId, shortName);
+                    ingredientSb.Append(shortName).Append(' ').Append(have).Append('/').Append(ing.Quantity);
+                }
+
+                if (row.Recipe.GoldCost > 0)
+                {
+                    ingredientSb.Append(" | ").Append(row.Recipe.GoldCost).Append('g');
+                }
+
+                row.IngredientText.text = ingredientSb.ToString();
+                row.IngredientText.color = canCraft ? (Color)CoastalUiPixelArt.MintFoam : (Color)CoastalUiPixelArt.MutedText;
+                row.CraftButton.interactable = canCraft;
+                if (row.CraftButtonImage != null)
+                {
+                    row.CraftButtonImage.sprite = canCraft ? sprites.TealButton : sprites.SlateButton;
+                }
+            }
+        }
+
+        void HandleCraftRecipeClicked(string recipeId)
+        {
+            if (boundInventory == null) return;
+            string craftedDisplay = recipeId;
+            if (craftRows != null)
+            {
+                for (int i = 0; i < craftRows.Length; i++)
+                {
+                    if (string.Equals(craftRows[i].Recipe.RecipeId, recipeId, StringComparison.Ordinal))
+                    {
+                        craftedDisplay = GameLocalization.GetItemName(craftRows[i].Recipe.OutputItemId, craftRows[i].Recipe.DisplayName);
+                        break;
+                    }
+                }
+            }
+
+            if (boundInventory.TryCraftById(recipeId, out string reason))
+            {
+                CoastalAudioManager.Instance?.PlaySfx(SfxKind.CraftAnvil);
+                if (craftStatusText != null)
+                {
+                    craftStatusText.text = GameLocalization.TF("Crafted {0}!", "Đã chế tạo {0}!", craftedDisplay);
+                    craftStatusText.color = CoastalUiPixelArt.MintFoam;
+                }
+            }
+            else
+            {
+                CoastalAudioManager.Instance?.PlaySfx(SfxKind.UiClick);
+                if (craftStatusText != null)
+                {
+                    craftStatusText.text = GameLocalization.IsVietnamese
+                        ? "Không thể chế tạo: thiếu nguyên liệu, vàng hoặc túi đã đầy."
+                        : reason;
+                    craftStatusText.color = CoastalUiPixelArt.CoralLight;
+                }
+            }
+
+            Refresh(boundInventory, boundVitals);
+        }
+
+        void HandleUnequipSlot(EquipmentSlotType slot)
+        {
+            if (boundInventory == null) return;
+            if (boundInventory.TryUnequip(slot, out _))
+            {
+                CoastalAudioManager.Instance?.PlaySfx(SfxKind.UiClick);
+                Refresh(boundInventory, boundVitals);
+            }
         }
 
         void HandleSlotClicked(int clickedIndex)
@@ -586,11 +873,30 @@ namespace Aetherlands.UI
             Refresh(boundInventory, boundVitals);
         }
 
-        void HandleUseClicked()
+        void HandleUseOrEquipClicked()
         {
             if (selectedSlotIndex < 0 || boundInventory == null) return;
-            onUseSlotClicked?.Invoke(selectedSlotIndex);
+            if (selectedItemIsEquippable)
+            {
+                if (boundInventory.TryEquipFromSlot(selectedSlotIndex, out _))
+                {
+                    CoastalAudioManager.Instance?.PlaySfx(SfxKind.UiClick);
+                    selectedSlotIndex = -1;
+                }
+            }
+            else
+            {
+                onUseSlotClicked?.Invoke(selectedSlotIndex);
+            }
+
             Refresh(boundInventory, boundVitals);
+        }
+
+        static bool IsUsableConsumable(string itemId)
+        {
+            return string.Equals(itemId, ItemIds.CoastalPotion, StringComparison.Ordinal)
+                || string.Equals(itemId, ItemIds.ManaElixir, StringComparison.Ordinal)
+                || string.Equals(itemId, ItemIds.HerbalTonic, StringComparison.Ordinal);
         }
 
         void RefreshDetails()
@@ -598,9 +904,12 @@ namespace Aetherlands.UI
             if (boundInventory == null || selectedSlotIndex < 0)
             {
                 detailIcon.enabled = false;
-                detailName.text = "Select an Item";
-                detailMeta.text = "36-Slot Pack";
-                detailDescription.text = "Click an item slot to inspect, then click another slot to swap or merge.";
+                detailName.text = GameLocalization.T("Select an Item", "Chọn vật phẩm");
+                detailMeta.text = GameLocalization.T("36-Slot Pack", "Túi 36 Ô");
+                detailDescription.text = GameLocalization.T(
+                    "Click an item slot to inspect, equip gear, or swap stacks.",
+                    "Nhấn vào ô vật phẩm để xem, mặc trang bị hoặc hoán đổi.");
+                selectedItemIsEquippable = false;
                 if (useButton.gameObject.activeSelf)
                 {
                     useButton.gameObject.SetActive(false);
@@ -619,31 +928,56 @@ namespace Aetherlands.UI
             detailIcon.sprite = sprites.GetItemIcon(slot.ItemId);
             detailIcon.enabled = detailIcon.sprite != null;
 
-            bool canUse = false;
+            bool isEquippable = EquipmentModel.GetSlotTypeForItem(slot.ItemId) != EquipmentSlotType.None;
+            bool canUse = onUseSlotClicked != null && IsUsableConsumable(slot.ItemId);
+            selectedItemIsEquippable = isEquippable;
+
             if (boundInventory.Catalog != null && boundInventory.Catalog.TryGetSpec(slot.ItemId, out ItemSpec spec))
             {
-                detailName.text = string.Concat(spec.DisplayName, slot.Count > 1 ? string.Concat(" x", slot.Count.ToString()) : string.Empty);
-                detailMeta.text = spec.IsSellable
-                    ? string.Concat("Sell: ", spec.SellPrice.ToString(), "g")
-                    : "Starter Gear";
+                string itemName = GameLocalization.GetItemName(slot.ItemId, spec.DisplayName);
+                detailName.text = string.Concat(itemName, slot.Count > 1 ? string.Concat(" x", slot.Count.ToString()) : string.Empty);
+                if (isEquippable)
+                {
+                    GearStats st = EquipmentModel.GetGearStatsForItem(slot.ItemId);
+                    detailMeta.text = FormatGearStats(st);
+                }
+                else
+                {
+                    detailMeta.text = spec.IsSellable
+                        ? GameLocalization.TF("Sell: {0}g", "Bán: {0}g", spec.SellPrice)
+                        : GameLocalization.T("Starter Gear", "Đồ khởi đầu");
+                }
                 detailDescription.text = spec.Description;
-                canUse = onUseSlotClicked != null
-                    && spec.Category == ItemCategory.Consumable
-                    && string.Equals(slot.ItemId, ItemIds.CoastalPotion, StringComparison.Ordinal);
             }
             else
             {
-                detailName.text = slot.ItemId;
+                detailName.text = GameLocalization.GetItemName(slot.ItemId, slot.ItemId);
                 detailMeta.text = string.Concat("x", slot.Count.ToString());
                 detailDescription.text = string.Empty;
-                canUse = onUseSlotClicked != null
-                    && string.Equals(slot.ItemId, ItemIds.CoastalPotion, StringComparison.Ordinal);
             }
 
-            if (useButton.gameObject.activeSelf != canUse)
+            bool showAction = isEquippable || canUse;
+            if (useButtonLabel != null && showAction)
             {
-                useButton.gameObject.SetActive(canUse);
+                useButtonLabel.text = isEquippable
+                    ? GameLocalization.T("[Equip]", "[Mặc]")
+                    : GameLocalization.T("[Use]", "[Dùng]");
             }
+
+            if (useButton.gameObject.activeSelf != showAction)
+            {
+                useButton.gameObject.SetActive(showAction);
+            }
+        }
+
+        string FormatGearStats(GearStats st)
+        {
+            ingredientSb.Length = 0;
+            if (st.AtkBonus != 0) ingredientSb.Append('+').Append(st.AtkBonus).Append(' ').Append(GameLocalization.T("ATK", "Công")).Append(' ');
+            if (st.DefBonus != 0) ingredientSb.Append('+').Append(st.DefBonus).Append(' ').Append(GameLocalization.T("DEF", "Thủ")).Append(' ');
+            if (st.MaxHpBonus != 0) ingredientSb.Append('+').Append(st.MaxHpBonus).Append(" HP ");
+            if (st.MaxManaBonus != 0) ingredientSb.Append('+').Append(st.MaxManaBonus).Append(" MP");
+            return ingredientSb.Length > 0 ? ingredientSb.ToString().TrimEnd() : GameLocalization.T("Equip", "Trang bị");
         }
     }
 }

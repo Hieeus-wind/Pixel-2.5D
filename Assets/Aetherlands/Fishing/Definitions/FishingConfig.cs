@@ -164,7 +164,37 @@ namespace Aetherlands.Fishing
                     new Color32(42, 98, 128, 255),
                     new Color32(180, 224, 218, 255),
                     new Color32(240, 187, 102, 255),
-                    new Color32(131, 199, 170, 255))
+                    new Color32(131, 199, 170, 255)),
+
+                FishSpeciesDefinition.CreateRuntime(
+                    "moonlight_squid", "Moonlight Squid", FishRarity.Rare, 1.45f,
+                    62f, 1.22f, FishBehaviorPattern.Floater,
+                    28f, 54f, FishSilhouetteStyle.Slender,
+                    new Color32(132, 118, 188, 255),
+                    new Color32(224, 232, 255, 255),
+                    new Color32(82, 70, 134, 255),
+                    new Color32(168, 240, 255, 255),
+                    nocturnalOnly: true),
+
+                FishSpeciesDefinition.CreateRuntime(
+                    "abyssal_angler", "Abyssal Angler", FishRarity.Rare, 1.15f,
+                    70f, 1.30f, FishBehaviorPattern.Sinker,
+                    36f, 66f, FishSilhouetteStyle.Snapper,
+                    new Color32(46, 52, 86, 255),
+                    new Color32(92, 108, 144, 255),
+                    new Color32(34, 38, 66, 255),
+                    new Color32(120, 248, 255, 255),
+                    nocturnalOnly: true),
+
+                FishSpeciesDefinition.CreateRuntime(
+                    "starlight_koi", "Starlight Koi", FishRarity.Epic, 0.70f,
+                    78f, 1.40f, FishBehaviorPattern.Dart,
+                    48f, 92f, FishSilhouetteStyle.Tuna,
+                    new Color32(62, 78, 148, 255),
+                    new Color32(236, 242, 255, 255),
+                    new Color32(162, 186, 248, 255),
+                    new Color32(255, 232, 132, 255),
+                    nocturnalOnly: true)
             };
         }
     }

@@ -73,83 +73,151 @@ namespace Aetherlands.Coast.Editor
 
             if (kind == "Stone")
             {
-                // Warm terraced fantasy earth-stone cliff & cobblestone blocks (matching reference)
-                Color32 mortar = Ink("3d261d");
-                Color32 dark = Ink("5d3c2d");
-                Color32 mid = Ink("7e543e");
-                Color32 warm = Ink("996a4d");
-                Color32 light = Ink("b58462");
+                // Warmer weathered coastal limestone / sandstone-slate strata with mossy crevices
+                Color32 crevice = Ink("4c5054");
+                Color32 shade = Ink("696c6b");
+                Color32 mid = Ink("8a8980");
+                Color32 warm = Ink("a39d8b");
+                Color32 sandstone = Ink("998f7b");
+                Color32 light = Ink("bfb8a4");
+                Color32 mossDark = Ink("4c7645");
+                Color32 mossBright = Ink("76a658");
 
-                p.Box(0, 0, 64, 64, mid);
-                for (int row = 0; row < 4; row++)
+                p.Box(0, 0, 64, 64, crevice);
+
+                int[] rowHeights = { 14, 18, 15, 17 };
+                int[][] rowWidths =
                 {
-                    int y = row * 16;
-                    int offset = (row % 2) * 8;
-                    p.Box(0, y, 64, 2, mortar);
-                    p.Box(0, y + 2, 64, 2, dark);
-                    p.Box(0, y + 14, 64, 2, light);
+                    new[] { 20, 14, 18, 12 },
+                    new[] { 15, 21, 13, 15 },
+                    new[] { 18, 13, 20, 13 },
+                    new[] { 13, 19, 16, 16 }
+                };
+                int[] rowOffsets = { 0, 9, 4, 12 };
 
-                    for (int col = 0; col < 4; col++)
+                int yCursor = 0;
+                for (int row = 0; row < rowHeights.Length; row++)
+                {
+                    int rh = rowHeights[row];
+                    int[] widths = rowWidths[row];
+                    int xCursor = rowOffsets[row];
+
+                    for (int col = 0; col < widths.Length; col++)
                     {
-                        int x = (col * 16 + offset) & 63;
-                        Color32 blockTone = (row + col) % 3 == 0 ? warm : ((row + col) % 2 == 0 ? mid : Ink("724a36"));
-                        for (int dy = 3; dy < 14; dy++)
-                            for (int dx = 2; dx < 15; dx++)
-                                p.Dot((x + dx) & 63, y + dy, blockTone);
+                        int bw = widths[col];
+                        int tonePick = (row * 3 + col + r.Next(2)) % 3;
+                        Color32 blockTone = tonePick == 0 ? warm : (tonePick == 1 ? mid : sandstone);
 
-                        // Vertical crack seam + corner pixel highlight
-                        p.Box(x, y, 2, 16, mortar);
-                        p.Dot((x + 3) & 63, y + 13, light);
-                        p.Dot((x + 4) & 63, y + 13, light);
-                        p.Dot((x + 13) & 63, y + 4, dark);
+                        for (int dy = 1; dy < rh; dy++)
+                        {
+                            for (int dx = 1; dx < bw; dx++)
+                            {
+                                // Softly round outer stone corners for organic weathered strata
+                                bool corner = (dx == 1 || dx == bw - 1) && (dy == 1 || dy == rh - 1);
+                                if (corner) continue;
+
+                                Color32 px = blockTone;
+                                if (dy == rh - 1) px = light;
+                                else if (dy == rh - 2 && dx < bw - 2) px = (dx & 1) == 0 ? light : warm;
+                                else if (dy == 1) px = shade;
+                                else if (dx == 1) px = shade;
+                                p.Dot((xCursor + dx) & 63, (yCursor + dy) & 63, px);
+                            }
+                        }
+
+                        // Subtle horizontal sedimentary stratification inside wider blocks
+                        int strataY = yCursor + rh / 2 + (col % 2 == 0 ? 0 : -1);
+                        for (int dx = 3; dx < bw - 3; dx++)
+                        {
+                            if ((dx + row) % 3 != 0)
+                                p.Dot((xCursor + dx) & 63, strataY & 63, shade);
+                        }
+
+                        // Mossy accents tucked gently along upper crevice ledges
+                        if ((row + col) % 2 == 0)
+                        {
+                            int mossLen = Mathf.Min(bw - 4, 5 + r.Next(4));
+                            int mossStart = 2 + r.Next(Mathf.Max(1, bw - mossLen - 2));
+                            for (int m = 0; m < mossLen; m++)
+                            {
+                                int mx = (xCursor + mossStart + m) & 63;
+                                p.Dot(mx, (yCursor + rh - 1) & 63, m % 2 == 0 ? mossBright : mossDark);
+                                if (m > 0 && m < mossLen - 1 && (m & 1) == 0)
+                                    p.Dot(mx, (yCursor + rh - 2) & 63, mossDark);
+                            }
+                        }
+
+                        xCursor = (xCursor + bw) & 63;
                     }
+                    yCursor += rh;
                 }
-                // Crisp pixel rock dither speckles
-                for (int i = 0; i < 180; i++)
+
+                // Fine weathered mineral dither speckles
+                for (int i = 0; i < 160; i++)
                 {
                     int x = r.Next(64), y = r.Next(64);
-                    if (y % 16 < 2) continue;
-                    p.Dot(x, y, i % 3 == 0 ? light : dark);
+                    Color32 existing = p.pixels[x + y * 64];
+                    if (existing.r == crevice.r && existing.g == crevice.g && existing.b == crevice.b) continue;
+                    p.Dot(x, y, i % 3 == 0 ? light : shade);
                 }
                 return p;
             }
 
             if (kind == "Grass")
             {
-                // Sunlit lush 16-bit emerald & lime pixel-art meadow grass
-                Color32 deep = Ink("3d7c38");
+                // Rich multi-tone sunlit emerald & clover pixel-art meadow grass
+                Color32 shadow = Ink("2d6836");
+                Color32 deep = Ink("42883c");
                 Color32 mid = Ink("5ea844");
-                Color32 bright = Ink("82cb4e");
-                Color32 sunlit = Ink("a9df5b");
+                Color32 bright = Ink("82cc4e");
+                Color32 sunlit = Ink("abdf5c");
 
                 p.Box(0, 0, 64, 64, mid);
-                // Soft checkerboard/dithered patches
-                for (int i = 0; i < 42; i++)
+
+                // Soft dappled meadow patches (wrapping seamlessly mod 64)
+                for (int i = 0; i < 48; i++)
                 {
                     int cx = r.Next(64), cy = r.Next(64);
-                    int w = r.Next(4, 11), h = r.Next(3, 7);
-                    Color32 patch = i % 3 == 0 ? bright : (i % 3 == 1 ? Ink("539a3f") : mid);
-                    for (int dy = 0; dy < h; dy++)
-                        for (int dx = 0; dx < w; dx++)
-                            p.Dot((cx + dx) & 63, (cy + dy) & 63, patch);
+                    int rx = r.Next(3, 7), ry = r.Next(2, 5);
+                    Color32 patch = i % 4 == 0 ? bright : (i % 4 == 1 ? deep : (i % 4 == 2 ? Ink("549e40") : mid));
+                    for (int dy = -ry; dy <= ry; dy++)
+                    {
+                        for (int dx = -rx; dx <= rx; dx++)
+                        {
+                            if (dx * dx * ry * ry + dy * dy * rx * rx <= rx * rx * ry * ry)
+                                p.Dot((cx + dx) & 63, (cy + dy) & 63, patch);
+                        }
+                    }
                 }
-                // Crisp hand-drawn V-shaped pixel grass blades & tiny clover dots
-                for (int i = 0; i < 55; i++)
+
+                // Hand-drawn 3-pixel clover trefoils for richer meadow depth
+                for (int i = 0; i < 28; i++)
                 {
                     int x = r.Next(64), y = r.Next(64);
-                    p.Dot(x, y, deep);
+                    p.Dot(x, y, shadow);
+                    p.Dot((x - 1) & 63, (y + 1) & 63, deep);
+                    p.Dot((x + 1) & 63, (y + 1) & 63, bright);
+                    p.Dot(x, (y + 2) & 63, i % 2 == 0 ? sunlit : bright);
+                }
+
+                // Crisp V-shaped pixel grass tufts with sunlit tips
+                for (int i = 0; i < 62; i++)
+                {
+                    int x = r.Next(64), y = r.Next(64);
+                    p.Dot(x, y, shadow);
                     p.Dot((x + 1) & 63, y, deep);
                     p.Dot(x, (y + 1) & 63, bright);
                     p.Dot((x + 2) & 63, (y + 1) & 63, bright);
                     if (i % 3 == 0) p.Dot((x + 1) & 63, (y + 2) & 63, sunlit);
                 }
-                // Tiny pixel wildflowers woven into meadow
-                Color32[] petals = { Ink("fff2a6"), Ink("ff9eb5"), Ink("ffffff") };
-                for (int i = 0; i < 6; i++)
+
+                // Delicate pixel wildflowers woven into the meadow
+                Color32[] petals = { Ink("fff2a6"), Ink("ffa4bc"), Ink("e2f6ff") };
+                for (int i = 0; i < 7; i++)
                 {
                     int fx = r.Next(64), fy = r.Next(64);
                     Color32 fl = petals[i % petals.Length];
-                    p.Dot(fx, fy, deep);
+                    p.Dot(fx, fy, shadow);
                     p.Dot(fx, (fy + 1) & 63, fl);
                     p.Dot((fx + 1) & 63, (fy + 1) & 63, fl);
                 }
@@ -191,35 +259,77 @@ namespace Aetherlands.Coast.Editor
 
             if (kind == "Sand")
             {
-                // Warm golden-tan pixel cobblestone & sandy village path
-                Color32 seam = Ink("9c7d52");
-                Color32 shadow = Ink("be9e6c");
-                Color32 baseCol = Ink("dec38e");
-                Color32 hi = Ink("f3dfb2");
+                // Natural varied warm flagstones & cobblestone with subtle mossy mortar
+                Color32 mortar = Ink("9c8662");
+                Color32 mossMortar = Ink("749256");
+                Color32 shadow = Ink("baa175");
+                Color32 stoneA = Ink("dbc495");
+                Color32 stoneB = Ink("e3ce9f");
+                Color32 stoneC = Ink("cfb687");
+                Color32 hi = Ink("f3e4be");
 
-                p.Box(0, 0, 64, 64, baseCol);
-                // Rounded pixel pavers / pebbles
-                for (int row = 0; row < 4; row++)
+                p.Box(0, 0, 64, 64, mortar);
+
+                int[] rowHeights = { 16, 14, 18, 16 };
+                int[][] rowWidths =
                 {
-                    int y = row * 16;
-                    int ox = (row % 2) * 8;
-                    for (int col = 0; col < 4; col++)
+                    new[] { 18, 14, 19, 13 },
+                    new[] { 14, 20, 15, 15 },
+                    new[] { 17, 15, 13, 19 },
+                    new[] { 15, 18, 17, 14 }
+                };
+                int[] rowOffsets = { 2, 11, 5, 14 };
+
+                int yCursor = 0;
+                for (int row = 0; row < rowHeights.Length; row++)
+                {
+                    int rh = rowHeights[row];
+                    int[] widths = rowWidths[row];
+                    int xCursor = rowOffsets[row];
+
+                    for (int col = 0; col < widths.Length; col++)
                     {
-                        int x = (col * 16 + ox) & 63;
-                        Color32 stoneCol = (row + col) % 2 == 0 ? baseCol : Ink("d5b680");
-                        for (int dy = 2; dy < 14; dy++)
-                            for (int dx = 2; dx < 14; dx++)
-                                p.Dot((x + dx) & 63, y + dy, stoneCol);
-                        // Subtle top-left bevel & bottom-right shadow
-                        for (int dx = 3; dx < 13; dx++) p.Dot((x + dx) & 63, y + 13, hi);
-                        for (int dx = 3; dx < 13; dx++) p.Dot((x + dx) & 63, y + 2, shadow);
-                        for (int dx = 4; dx < 12; dx++) p.Dot((x + dx) & 63, y + 1, seam);
-                        for (int dy = 3; dy < 13; dy++) p.Dot((x + 1) & 63, y + dy, shadow);
+                        int sw = widths[col];
+                        int pick = (row * 2 + col + r.Next(2)) % 3;
+                        Color32 stoneCol = pick == 0 ? stoneA : (pick == 1 ? stoneB : stoneC);
+
+                        for (int dy = 1; dy < rh - 1; dy++)
+                        {
+                            for (int dx = 1; dx < sw - 1; dx++)
+                            {
+                                // Rounded flagstone corners for organic cobblestone feel
+                                bool corner = (dx == 1 || dx == sw - 2) && (dy == 1 || dy == rh - 2);
+                                if (corner) continue;
+
+                                Color32 px = stoneCol;
+                                if (dy == rh - 2 && dx > 1 && dx < sw - 2) px = hi;
+                                else if (dx == 1 && dy > 1 && dy < rh - 2) px = hi;
+                                else if (dy == 1) px = shadow;
+                                else if (dx == sw - 2) px = shadow;
+
+                                p.Dot((xCursor + dx) & 63, (yCursor + dy) & 63, px);
+                            }
+                        }
+
+                        // Subtle mossy flecks tucked into occasional flagstone corners
+                        if ((row + col) % 3 == 0)
+                        {
+                            p.Dot((xCursor + 1) & 63, (yCursor + 1) & 63, mossMortar);
+                            p.Dot((xCursor + 2) & 63, yCursor & 63, mossMortar);
+                        }
+
+                        xCursor = (xCursor + sw) & 63;
                     }
+                    yCursor += rh;
                 }
-                for (int i = 0; i < 120; i++)
+
+                // Soft warm sandy grit & highlights
+                for (int i = 0; i < 110; i++)
                 {
-                    p.Dot(r.Next(64), r.Next(64), i % 2 == 0 ? hi : shadow);
+                    int x = r.Next(64), y = r.Next(64);
+                    Color32 existing = p.pixels[x + y * 64];
+                    if (existing.r == mortar.r && existing.g == mortar.g && existing.b == mortar.b) continue;
+                    p.Dot(x, y, i % 2 == 0 ? hi : shadow);
                 }
                 return p;
             }

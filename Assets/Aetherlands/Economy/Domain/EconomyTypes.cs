@@ -1,3 +1,5 @@
+using System;
+
 namespace Aetherlands.Economy
 {
     /// <summary>
@@ -9,7 +11,79 @@ namespace Aetherlands.Economy
         Fish = 1,
         Treasure = 2,
         Consumable = 3,
-        Material = 4
+        Material = 4,
+        Equipment = 5
+    }
+
+    /// <summary>
+    /// Equippable gear slot categories for RPG equipment bonuses.
+    /// </summary>
+    public enum EquipmentSlotType
+    {
+        None = 0,
+        Weapon = 1,
+        Armor = 2,
+        Accessory = 3
+    }
+
+    /// <summary>
+    /// Immutable additive combat and vitals bonuses granted by equipped gear.
+    /// </summary>
+    public readonly struct GearStats : IEquatable<GearStats>
+    {
+        public static readonly GearStats Zero = default;
+
+        public readonly int AtkBonus;
+        public readonly int DefBonus;
+        public readonly int MaxHpBonus;
+        public readonly int MaxManaBonus;
+
+        public GearStats(int atkBonus, int defBonus, int maxHpBonus, int maxManaBonus)
+        {
+            AtkBonus = atkBonus;
+            DefBonus = defBonus;
+            MaxHpBonus = maxHpBonus;
+            MaxManaBonus = maxManaBonus;
+        }
+
+        public bool IsZero => AtkBonus == 0 && DefBonus == 0 && MaxHpBonus == 0 && MaxManaBonus == 0;
+
+        public static GearStats operator +(GearStats a, GearStats b)
+        {
+            return new GearStats(
+                a.AtkBonus + b.AtkBonus,
+                a.DefBonus + b.DefBonus,
+                a.MaxHpBonus + b.MaxHpBonus,
+                a.MaxManaBonus + b.MaxManaBonus);
+        }
+
+        public bool Equals(GearStats other)
+        {
+            return AtkBonus == other.AtkBonus
+                && DefBonus == other.DefBonus
+                && MaxHpBonus == other.MaxHpBonus
+                && MaxManaBonus == other.MaxManaBonus;
+        }
+
+        public override bool Equals(object obj)
+        {
+            return obj is GearStats other && Equals(other);
+        }
+
+        public override int GetHashCode()
+        {
+            unchecked
+            {
+                int hash = AtkBonus;
+                hash = (hash * 397) ^ DefBonus;
+                hash = (hash * 397) ^ MaxHpBonus;
+                hash = (hash * 397) ^ MaxManaBonus;
+                return hash;
+            }
+        }
+
+        public static bool operator ==(GearStats left, GearStats right) => left.Equals(right);
+        public static bool operator !=(GearStats left, GearStats right) => !left.Equals(right);
     }
 
     /// <summary>
@@ -37,6 +111,25 @@ namespace Aetherlands.Economy
         public const string OakShortbow = "oak_shortbow";
         public const string ApprenticeStaff = "apprentice_staff";
         public const string ManaElixir = "mana_elixir";
+
+        // M5 Harvest Materials
+        public const string AncientOakWood = "ancient_oak_wood";
+        public const string ForestHerb = "forest_herb";
+        public const string BlueCrystal = "blue_crystal";
+
+        // M5 Craftable Gear & Consumables
+        public const string CrystalBlade = "crystal_blade";
+        public const string OakBuckler = "oak_buckler";
+        public const string ReefMail = "reef_mail";
+        public const string TidecallerRing = "tidecaller_ring";
+        public const string HerbalTonic = "herbal_tonic";
+
+        // Nocturnal Ecology & Handheld Aether Lantern
+        public const string AetherLantern = "aether_lantern";
+        public const string Moonshard = "moonshard";
+        public const string MoonlightSquid = "moonlight_squid";
+        public const string AbyssalAngler = "abyssal_angler";
+        public const string StarlightKoi = "starlight_koi";
     }
 
     /// <summary>

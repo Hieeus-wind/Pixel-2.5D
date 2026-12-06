@@ -1,1 +1,1 @@
-{"name":"Aetherlands.Coast.EditTests","references":["Aetherlands.Coast","Aetherlands.Coast.Editor"],"optionalUnityReferences":["TestAssemblies"],"includePlatforms":["Editor"]}
+{"name":"Aetherlands.Coast.EditTests","references":["Aetherlands.Coast","Aetherlands.Coast.Editor","Aetherlands.Quests"],"optionalUnityReferences":["TestAssemblies"],"includePlatforms":["Editor"]}

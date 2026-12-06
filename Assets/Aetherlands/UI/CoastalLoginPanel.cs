@@ -1,4 +1,7 @@
 using System;
+using Aetherlands.AppFlow;
+using Aetherlands.Audio;
+using Aetherlands.Coast;
 using Aetherlands.Networking;
 using UnityEngine;
 
@@ -18,12 +21,19 @@ namespace Aetherlands.UI
         readonly RectTransform windowRect;
         readonly RectTransform statusBoxRect;
         readonly GameObject appFlowFooter;
+        readonly UnityEngine.UI.Text titleText;
+        readonly UnityEngine.UI.Text subtitleText;
+        readonly UnityEngine.UI.Text nameLabelText;
+        readonly UnityEngine.UI.Text roomLabelText;
         readonly UnityEngine.UI.InputField displayNameInput;
         readonly UnityEngine.UI.InputField roomNameInput;
         readonly UnityEngine.UI.Button soloButton;
+        readonly UnityEngine.UI.Text soloButtonLabel;
         readonly UnityEngine.UI.Button joinButton;
         readonly UnityEngine.UI.Button serverLobbyButton;
+        readonly UnityEngine.UI.Text serverLobbyButtonLabel;
         readonly UnityEngine.UI.Button changeCharacterButton;
+        readonly UnityEngine.UI.Text changeCharacterButtonLabel;
         readonly UnityEngine.UI.Image joinButtonImage;
         readonly UnityEngine.UI.Text joinButtonLabel;
         readonly UnityEngine.UI.Text statusText;
@@ -60,7 +70,7 @@ namespace Aetherlands.UI
             CoastalUiFactory.Stretch(bgRect, 0f, 0f, 0f, 0f);
 
             var window = CoastalUiFactory.CreatePanel("LoginWindow", rootObj.transform, sprites.SilverPanel, UnityEngine.UI.Image.Type.Sliced, true, out windowRect);
-            CoastalUiFactory.SetCenter(windowRect, 520f, 488f);
+            CoastalUiFactory.SetCenter(windowRect, 520f, 528f);
 
             var topClasp = CoastalUiFactory.CreatePanel("TopDiamondClasp", window.transform, sprites.DiamondClasp, UnityEngine.UI.Image.Type.Simple, false, out var claspRect);
             topClasp.GetComponent<UnityEngine.UI.Image>().preserveAspect = true;
@@ -78,8 +88,8 @@ namespace Aetherlands.UI
             headerRect.anchoredPosition = new Vector2(0f, -10f);
             headerRect.sizeDelta = new Vector2(-20f, 44f);
 
-            var title = CoastalUiFactory.CreateText("Title", header.transform, font, "AETHERLANDS COAST", 20, CoastalUiPixelArt.SelectIceWhite, TextAnchor.MiddleLeft, FontStyle.Bold, false, true);
-            CoastalUiFactory.Stretch(title.rectTransform, 16f, 4f, 48f, 4f);
+            titleText = CoastalUiFactory.CreateText("Title", header.transform, font, GameLocalization.T("AETHERLANDS COAST", "BỜ BIỂN AETHERLANDS"), 20, CoastalUiPixelArt.SelectIceWhite, TextAnchor.MiddleLeft, FontStyle.Bold, false, true);
+            CoastalUiFactory.Stretch(titleText.rectTransform, 16f, 4f, 48f, 4f);
 
             var closeBtn = CoastalUiFactory.CreateButton("CloseBtn", header.transform, sprites.CloseBadge, font, null, 12, Color.white, () => onDismiss?.Invoke(), out var closeRect, out _);
             closeRect.anchorMin = new Vector2(1f, 0.5f);
@@ -95,11 +105,11 @@ namespace Aetherlands.UI
             cardRect.offsetMin = new Vector2(16f, 16f);
             cardRect.offsetMax = new Vector2(-16f, -62f);
 
-            var subtitle = CoastalUiFactory.CreateText(
+            subtitleText = CoastalUiFactory.CreateText(
                 "Subtitle",
                 card.transform,
                 font,
-                "Choose your traveler name and join the shared coastal crossing or explore solo.",
+                GameLocalization.T("Choose your traveler name and join the shared coastal crossing or explore solo.", "Chọn tên nhân vật và tham gia phòng chung hoặc khám phá một mình."),
                 13,
                 CoastalUiPixelArt.MutedText,
                 TextAnchor.UpperLeft,
@@ -108,26 +118,26 @@ namespace Aetherlands.UI
                 false,
                 HorizontalWrapMode.Wrap,
                 VerticalWrapMode.Truncate);
-            subtitle.rectTransform.anchorMin = new Vector2(0f, 1f);
-            subtitle.rectTransform.anchorMax = new Vector2(1f, 1f);
-            subtitle.rectTransform.pivot = new Vector2(0.5f, 1f);
-            subtitle.rectTransform.anchoredPosition = new Vector2(0f, -14f);
-            subtitle.rectTransform.sizeDelta = new Vector2(-32f, 36f);
+            subtitleText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            subtitleText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            subtitleText.rectTransform.pivot = new Vector2(0.5f, 1f);
+            subtitleText.rectTransform.anchoredPosition = new Vector2(0f, -14f);
+            subtitleText.rectTransform.sizeDelta = new Vector2(-32f, 36f);
 
             // Display Name field.
-            var nameLabel = CoastalUiFactory.CreateText("NameLabel", card.transform, font, "TRAVELER NAME", 12, CoastalUiPixelArt.SilverHighlight, TextAnchor.UpperLeft, FontStyle.Bold, false, true);
-            nameLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
-            nameLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
-            nameLabel.rectTransform.pivot = new Vector2(0f, 1f);
-            nameLabel.rectTransform.anchoredPosition = new Vector2(16f, -56f);
-            nameLabel.rectTransform.sizeDelta = new Vector2(-32f, 20f);
+            nameLabelText = CoastalUiFactory.CreateText("NameLabel", card.transform, font, GameLocalization.T("TRAVELER NAME", "TÊN NHÂN VẬT"), 12, CoastalUiPixelArt.SilverHighlight, TextAnchor.UpperLeft, FontStyle.Bold, false, true);
+            nameLabelText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            nameLabelText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            nameLabelText.rectTransform.pivot = new Vector2(0f, 1f);
+            nameLabelText.rectTransform.anchoredPosition = new Vector2(16f, -56f);
+            nameLabelText.rectTransform.sizeDelta = new Vector2(-32f, 20f);
 
             displayNameInput = CoastalUiFactory.CreateInputField(
                 "DisplayNameInput",
                 card.transform,
                 sprites.InputFieldBg,
                 font,
-                "Enter Display Name...",
+                GameLocalization.T("Enter Display Name...", "Nhập tên nhân vật..."),
                 CoastalPlayerProfile.LocalDisplayName,
                 15,
                 CoastalPlayerProfile.MaxNameLength,
@@ -139,12 +149,12 @@ namespace Aetherlands.UI
             nameInputRect.sizeDelta = new Vector2(-32f, 38f);
 
             // Room Name field.
-            var roomLabel = CoastalUiFactory.CreateText("RoomLabel", card.transform, font, "SHARED ROOM NAME", 12, CoastalUiPixelArt.SilverHighlight, TextAnchor.UpperLeft, FontStyle.Bold, false, true);
-            roomLabel.rectTransform.anchorMin = new Vector2(0f, 1f);
-            roomLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
-            roomLabel.rectTransform.pivot = new Vector2(0f, 1f);
-            roomLabel.rectTransform.anchoredPosition = new Vector2(16f, -126f);
-            roomLabel.rectTransform.sizeDelta = new Vector2(-32f, 20f);
+            roomLabelText = CoastalUiFactory.CreateText("RoomLabel", card.transform, font, GameLocalization.T("SHARED ROOM NAME", "TÊN PHÒNG CHUNG"), 12, CoastalUiPixelArt.SilverHighlight, TextAnchor.UpperLeft, FontStyle.Bold, false, true);
+            roomLabelText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            roomLabelText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            roomLabelText.rectTransform.pivot = new Vector2(0f, 1f);
+            roomLabelText.rectTransform.anchoredPosition = new Vector2(16f, -126f);
+            roomLabelText.rectTransform.sizeDelta = new Vector2(-32f, 20f);
 
             roomNameInput = CoastalUiFactory.CreateInputField(
                 "RoomNameInput",
@@ -162,18 +172,18 @@ namespace Aetherlands.UI
             roomInputRect.anchoredPosition = new Vector2(0f, -148f);
             roomInputRect.sizeDelta = new Vector2(-32f, 38f);
 
-            // Action Buttons row: [Play Solo] + [Join Shared Room].
+            // Action Buttons row: [Play Solo] + [Join Room].
             soloButton = CoastalUiFactory.CreateButton(
                 "PlaySoloBtn",
                 card.transform,
                 sprites.SilverButton,
                 font,
-                "Play Solo",
+                GameLocalization.T("Play Solo", "Chơi Đơn"),
                 15,
                 CoastalUiPixelArt.InkOutline,
                 HandlePlaySolo,
                 out var soloRect,
-                out _);
+                out soloButtonLabel);
             soloRect.anchorMin = new Vector2(0f, 1f);
             soloRect.anchorMax = new Vector2(0.48f, 1f);
             soloRect.pivot = new Vector2(0f, 1f);
@@ -185,7 +195,7 @@ namespace Aetherlands.UI
                 card.transform,
                 sprites.TealButton,
                 font,
-                "Join Shared Room",
+                GameLocalization.T("Join Room", "Vào Phòng"),
                 15,
                 CoastalUiPixelArt.SelectIceWhite,
                 HandleJoinOrLeave,
@@ -247,12 +257,12 @@ namespace Aetherlands.UI
                 appFlowFooter.transform,
                 sprites.SilverButton,
                 font,
-                "SERVER LOBBY",
+                GameLocalization.T("SERVER LOBBY", "SẢNH SERVER"),
                 13,
                 CoastalUiPixelArt.InkOutline,
                 HandleReturnToLobby,
                 out var lobbyRect,
-                out _);
+                out serverLobbyButtonLabel);
             lobbyRect.anchorMin = new Vector2(0f, 0f);
             lobbyRect.anchorMax = new Vector2(0.485f, 1f);
             lobbyRect.offsetMin = Vector2.zero;
@@ -263,12 +273,12 @@ namespace Aetherlands.UI
                 appFlowFooter.transform,
                 sprites.SilverButton,
                 font,
-                "CHANGE CHARACTER",
+                GameLocalization.T("CHANGE CHARACTER", "ĐỔI NHÂN VẬT"),
                 13,
                 CoastalUiPixelArt.InkOutline,
                 HandleChangeCharacter,
                 out var charRect,
-                out _);
+                out changeCharacterButtonLabel);
             charRect.anchorMin = new Vector2(0.515f, 0f);
             charRect.anchorMax = new Vector2(1f, 1f);
             charRect.offsetMin = Vector2.zero;
@@ -292,7 +302,7 @@ namespace Aetherlands.UI
 
             if (windowRect != null)
             {
-                windowRect.sizeDelta = new Vector2(520f, show ? 488f : 436f);
+                windowRect.sizeDelta = new Vector2(520f, show ? 528f : 476f);
             }
 
             if (statusBoxRect != null)
@@ -330,6 +340,22 @@ namespace Aetherlands.UI
             }
         }
 
+        public void RefreshLocalization(CoastalSessionRunner runner)
+        {
+            if (titleText != null) titleText.text = GameLocalization.T("AETHERLANDS COAST", "BỜ BIỂN AETHERLANDS");
+            if (subtitleText != null) subtitleText.text = GameLocalization.T("Choose your traveler name and join the shared coastal crossing or explore solo.", "Chọn tên nhân vật và tham gia phòng chung hoặc khám phá một mình.");
+            if (nameLabelText != null) nameLabelText.text = GameLocalization.T("TRAVELER NAME", "TÊN NHÂN VẬT");
+            if (displayNameInput != null && displayNameInput.placeholder is UnityEngine.UI.Text namePh)
+            {
+                namePh.text = GameLocalization.T("Enter Display Name...", "Nhập tên nhân vật...");
+            }
+            if (roomLabelText != null) roomLabelText.text = GameLocalization.T("SHARED ROOM NAME", "TÊN PHÒNG CHUNG");
+            if (soloButtonLabel != null) soloButtonLabel.text = GameLocalization.T("Play Solo", "Chơi Đơn");
+            if (serverLobbyButtonLabel != null) serverLobbyButtonLabel.text = GameLocalization.T("SERVER LOBBY", "SẢNH SERVER");
+            if (changeCharacterButtonLabel != null) changeCharacterButtonLabel.text = GameLocalization.T("CHANGE CHARACTER", "ĐỔI NHÂN VẬT");
+            Refresh(runner);
+        }
+
         public void Refresh(CoastalSessionRunner runner)
         {
             boundRunner = runner;
@@ -337,11 +363,11 @@ namespace Aetherlands.UI
 
             if (runner == null)
             {
-                roomInfoText.text = "Mode: Local Solo (No Session Runner)";
-                statusText.text = "Click Play Solo to explore the coastal crossing.";
+                roomInfoText.text = GameLocalization.T("Mode: Local Solo (No Session Runner)", "Chế độ: Chơi Đơn (Ngoại tuyến)");
+                statusText.text = GameLocalization.T("Click Play Solo to explore the coastal crossing.", "Nhấn Chơi Đơn để khám phá Bờ Biển.");
                 statusText.color = CoastalUiPixelArt.Parchment;
                 joinButton.interactable = false;
-                joinButtonLabel.text = "Join Shared Room";
+                joinButtonLabel.text = GameLocalization.T("Join Room", "Vào Phòng");
                 joinButtonImage.sprite = sprites.TealButton;
                 soloButton.interactable = true;
                 if (serverLobbyButton != null) serverLobbyButton.interactable = true;
@@ -366,38 +392,49 @@ namespace Aetherlands.UI
 
             if (isConnected)
             {
-                joinButtonLabel.text = "Leave Room";
+                joinButtonLabel.text = GameLocalization.T("Leave Room", "Rời Phòng");
                 joinButtonImage.sprite = sprites.CoralButton;
-                string hostTag = runner.IsMasterClient ? " [Host]" : string.Empty;
-                roomInfoText.text = string.Concat("Room: ", runner.ActiveRoomName, "  |  Peers: ", runner.PeerCount.ToString(), "/", runner.MaxPlayers.ToString(), hostTag);
+                string hostTag = runner.IsMasterClient ? GameLocalization.T(" [Host]", " [Chủ phòng]") : string.Empty;
+                roomInfoText.text = GameLocalization.TF(
+                    "Room: {0}  |  Peers: {1}/{2}{3}",
+                    "Phòng: {0}  |  Người chơi: {1}/{2}{3}",
+                    runner.ActiveRoomName, runner.PeerCount, runner.MaxPlayers, hostTag);
             }
             else if (isConnecting)
             {
-                joinButtonLabel.text = "Connecting...";
+                joinButtonLabel.text = GameLocalization.T("Connecting...", "Đang kết nối...");
                 joinButtonImage.sprite = sprites.TealButton;
-                roomInfoText.text = string.Concat("Joining: ", runner.ActiveRoomName, "  |  Capacity: ", runner.MaxPlayers.ToString());
+                roomInfoText.text = GameLocalization.TF(
+                    "Joining: {0}  |  Capacity: {1}",
+                    "Đang vào: {0}  |  Sức chứa: {1}",
+                    runner.ActiveRoomName, runner.MaxPlayers);
             }
             else if (isDisconnecting)
             {
-                joinButtonLabel.text = "Leaving...";
+                joinButtonLabel.text = GameLocalization.T("Leaving...", "Đang rời phòng...");
                 joinButtonImage.sprite = sprites.CoralButton;
-                roomInfoText.text = "Leaving shared room...";
+                roomInfoText.text = GameLocalization.T("Leaving shared room...", "Đang rời phòng chung...");
             }
             else
             {
-                joinButtonLabel.text = state == CoastalSessionState.Error ? "Retry Join" : "Join Shared Room";
+                joinButtonLabel.text = state == CoastalSessionState.Error
+                    ? GameLocalization.T("Retry Join", "Thử Vào Lại")
+                    : GameLocalization.T("Join Room", "Vào Phòng");
                 joinButtonImage.sprite = sprites.TealButton;
-                roomInfoText.text = string.Concat("State: ", state.ToString(), "  |  Capacity: ", runner.MaxPlayers.ToString());
+                roomInfoText.text = GameLocalization.TF(
+                    "State: {0}  |  Capacity: {1}",
+                    "Trạng thái: {0}  |  Sức chứa: {1}",
+                    state.ToString(), runner.MaxPlayers);
             }
 
             if (!runner.IsPhotonAppIdConfigured)
             {
-                statusText.text = "Photon AppIdFusion is not configured in PhotonAppSettings.";
+                statusText.text = GameLocalization.T("Photon AppIdFusion is not configured in PhotonAppSettings.", "Chưa cấu hình Photon AppIdFusion trong PhotonAppSettings.");
                 statusText.color = CoastalUiPixelArt.CoralLight;
             }
             else
             {
-                statusText.text = string.IsNullOrEmpty(runner.LastStatusMessage) ? "Ready." : runner.LastStatusMessage;
+                statusText.text = string.IsNullOrEmpty(runner.LastStatusMessage) ? GameLocalization.T("Ready.", "Sẵn sàng.") : runner.LastStatusMessage;
                 if (state == CoastalSessionState.Error)
                 {
                     statusText.color = CoastalUiPixelArt.CoralLight;
@@ -445,6 +482,10 @@ namespace Aetherlands.UI
         void HandlePlaySolo()
         {
             ApplyDisplayName();
+            if (AppSessionRoot.Instance != null)
+            {
+                AppSessionRoot.Instance.IsMultiplayerMode = false;
+            }
             if (boundRunner != null && (boundRunner.IsInSharedRoom || boundRunner.State == CoastalSessionState.Connecting))
             {
                 boundRunner.LeaveSharedRoom();
@@ -464,6 +505,10 @@ namespace Aetherlands.UI
 
             if (boundRunner.IsInSharedRoom)
             {
+                if (AppSessionRoot.Instance != null)
+                {
+                    AppSessionRoot.Instance.IsMultiplayerMode = false;
+                }
                 boundRunner.LeaveSharedRoom();
                 Refresh(boundRunner);
                 return;
@@ -473,6 +518,23 @@ namespace Aetherlands.UI
                 ? CoastalSessionConfig.DefaultRoom
                 : roomNameInput.text.Trim();
             roomNameInput.text = targetRoom;
+            if (AppSessionRoot.Instance != null)
+            {
+                AppSessionRoot.Instance.IsMultiplayerMode = true;
+                if (CoastalZoneRoomPolicy.TryParseRoomName(targetRoom, out string ch, out _))
+                {
+                    AppSessionRoot.Instance.ActiveChannelName = ch;
+                }
+                else if (!string.IsNullOrWhiteSpace(targetRoom))
+                {
+                    AppSessionRoot.Instance.ActiveChannelName = CoastalZoneRoomPolicy.SanitizeChannelName(targetRoom);
+                }
+
+                if (!string.IsNullOrEmpty(AppSessionRoot.Instance.ActiveRegion))
+                {
+                    boundRunner.PreferredRegion = AppSessionRoot.Instance.ActiveRegion;
+                }
+            }
             boundRunner.JoinSharedRoom(targetRoom);
             Refresh(boundRunner);
         }

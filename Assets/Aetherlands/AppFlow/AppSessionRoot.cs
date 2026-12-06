@@ -21,9 +21,11 @@ namespace Aetherlands.AppFlow
         public AtomicJsonFileStore FileStore { get; private set; }
         public IAccountSaveService SaveService { get; private set; }
         public IAuthService AuthService { get; private set; }
+        public IAdminService Admin { get; private set; }
         public SceneTransitionManager Transitions { get; private set; }
 
         public AccountSummary CurrentAccount => AuthService != null ? AuthService.CurrentAccount : null;
+        public bool IsCurrentUserAdmin => CurrentAccount != null && CurrentAccount.Role == AccountRole.Admin;
         public CharacterSlotData ActiveCharacter { get; private set; }
 
         public bool IsMultiplayerMode { get; set; }
@@ -83,6 +85,7 @@ namespace Aetherlands.AppFlow
             FileStore = new AtomicJsonFileStore(null);
             SaveService = new LocalJsonSaveService(FileStore);
             AuthService = new LocalJsonAuthService(FileStore, SaveService);
+            Admin = new LocalJsonAdminService(FileStore, SaveService);
 
             Transitions = GetComponent<SceneTransitionManager>();
             if (Transitions == null)
@@ -196,6 +199,13 @@ namespace Aetherlands.AppFlow
                 }
             }
 
+            if (inventory != null && inventory.Equipment != null)
+            {
+                ActiveCharacter.EquippedWeaponId = inventory.Equipment.EquippedWeaponId ?? string.Empty;
+                ActiveCharacter.EquippedArmorId = inventory.Equipment.EquippedArmorId ?? string.Empty;
+                ActiveCharacter.EquippedAccessoryId = inventory.Equipment.EquippedAccessoryId ?? string.Empty;
+            }
+
             if (vitals != null && vitals.Model != null)
             {
                 var vModel = vitals.Model;
@@ -240,12 +250,24 @@ namespace Aetherlands.AppFlow
                         hasAnyItem = true;
                     }
                 }
-                if (!hasAnyItem)
+                bool hasEquippedGear =
+                    !string.IsNullOrWhiteSpace(ActiveCharacter.EquippedWeaponId) ||
+                    !string.IsNullOrWhiteSpace(ActiveCharacter.EquippedArmorId) ||
+                    !string.IsNullOrWhiteSpace(ActiveCharacter.EquippedAccessoryId);
+                if (!hasAnyItem && !hasEquippedGear)
                 {
                     model.SetSlot(0, ItemIds.FishingRod, 1);
                     model.SetSlot(1, ItemIds.CoastalBait, 5);
                 }
                 model.SelectHotbar(Mathf.Clamp(ActiveCharacter.SelectedHotbarIndex, 0, InventoryModel.HotbarSlotCount - 1));
+            }
+
+            if (inventory != null && inventory.Equipment != null)
+            {
+                inventory.Equipment.Clear();
+                inventory.Equipment.SetEquippedDirect(EquipmentSlotType.Weapon, ActiveCharacter.EquippedWeaponId);
+                inventory.Equipment.SetEquippedDirect(EquipmentSlotType.Armor, ActiveCharacter.EquippedArmorId);
+                inventory.Equipment.SetEquippedDirect(EquipmentSlotType.Accessory, ActiveCharacter.EquippedAccessoryId);
             }
 
             if (vitals != null && vitals.Model != null)

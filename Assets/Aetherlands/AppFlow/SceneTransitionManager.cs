@@ -76,7 +76,7 @@ namespace Aetherlands.AppFlow
             SaveLiveGameplayState(null, null);
 
             var runner = FindFirstObjectByType<CoastalSessionRunner>();
-            if (runner != null && runner.IsInSharedRoom)
+            if (runner != null && (runner.IsInSharedRoom || runner.State == CoastalSessionState.Connecting))
             {
                 Notify(true, "Disconnecting from shared room...", 0.35f);
                 var task = runner.LeaveSessionAndReturnToLocalAsync();
@@ -114,7 +114,7 @@ namespace Aetherlands.AppFlow
             session.PendingPortalId = string.IsNullOrWhiteSpace(targetPortalId) ? "default" : targetPortalId;
 
             var runner = FindFirstObjectByType<CoastalSessionRunner>();
-            if (runner != null && runner.IsInSharedRoom)
+            if (runner != null && (runner.IsInSharedRoom || runner.State == CoastalSessionState.Connecting))
             {
                 Notify(true, "Switching shared zone room...", 0.35f);
                 var leaveTask = runner.LeaveSessionAndReturnToLocalAsync();
@@ -143,9 +143,19 @@ namespace Aetherlands.AppFlow
                 var nextRunner = FindFirstObjectByType<CoastalSessionRunner>();
                 if (nextRunner != null)
                 {
+                    var arrivalSpawn = ZoneSpawnPoint.FindBest(targetPortalId);
+                    if (arrivalSpawn != null)
+                    {
+                        nextRunner.PendingArrivalSpawnPosition = arrivalSpawn.transform.position;
+                    }
+
                     string roomName = CoastalZoneRoomPolicy.BuildRoomName(session.ActiveChannelName, targetZoneId);
+                    if (!string.IsNullOrWhiteSpace(session.ActiveRegion))
+                    {
+                        nextRunner.PreferredRegion = session.ActiveRegion;
+                    }
                     Notify(true, $"Joining {session.ActiveChannelName} ({zoneTitle})...", 0.92f);
-                    var joinTask = nextRunner.StartSharedSessionAsync(roomName);
+                    var joinTask = nextRunner.StartSharedSessionAsync(roomName, session.ActiveRegion);
                     float waitTimeout = 8f;
                     while (joinTask != null && !joinTask.IsCompleted && waitTimeout > 0f)
                     {

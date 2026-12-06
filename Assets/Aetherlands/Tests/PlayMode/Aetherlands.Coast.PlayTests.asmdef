@@ -3,16 +3,31 @@
   "references": [
     "Aetherlands.Coast",
     "Aetherlands.AppFlow",
+    "Aetherlands.Audio",
     "Aetherlands.Character",
     "Aetherlands.Combat",
     "Aetherlands.Persistence",
     "Aetherlands.Economy",
+    "Aetherlands.Fishing",
+    "Aetherlands.Integration",
     "Aetherlands.Vitals",
     "Aetherlands.UI",
     "Aetherlands.Networking",
-    "Unity.InputSystem"
+    "Fusion.Unity",
+    "Photon.Realtime",
+    "Unity.InputSystem",
+    "UnityEngine.UI"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Fusion.Runtime.dll",
+    "Fusion.Common.dll",
+    "Fusion.Realtime.dll",
+    "Fusion.Sockets.dll",
+    "Fusion.Log.dll"
   ]
 }

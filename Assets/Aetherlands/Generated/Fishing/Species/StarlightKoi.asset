@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d192811f0fa7e2a458bebc20d3136e1d, type: 3}
+  m_Name: StarlightKoi
+  m_EditorClassIdentifier: Aetherlands.Fishing::Aetherlands.Fishing.FishSpeciesDefinition
+  id: starlight_koi
+  displayName: Starlight Koi
+  rarity: 3
+  spawnWeight: 0.7
+  difficulty: 78
+  speed: 1.4
+  behavior: 4
+  minSizeCm: 48
+  maxSizeCm: 92
+  nocturnalOnly: 1
+  silhouette: 3
+  bodyColor: {r: 0.24313726, g: 0.30588236, b: 0.5803922, a: 1}
+  bellyColor: {r: 0.9254902, g: 0.9490196, b: 1, a: 1}
+  finColor: {r: 0.63529414, g: 0.7294118, b: 0.972549, a: 1}
+  accentColor: {r: 1, g: 0.9098039, b: 0.5176471, a: 1}

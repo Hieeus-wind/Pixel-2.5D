@@ -1,4 +1,5 @@
 using System;
+using Aetherlands.Coast;
 using Aetherlands.Economy;
 using Aetherlands.Networking;
 using Aetherlands.Vitals;
@@ -26,6 +27,7 @@ namespace Aetherlands.UI
         readonly UnityEngine.UI.Image portraitImage;
         readonly UnityEngine.UI.Text levelText;
         readonly GameObject potionHintBadge;
+        readonly UnityEngine.UI.Text potionHintText;
 
         readonly RectTransform hpFillRect;
         readonly UnityEngine.UI.Text hpText;
@@ -52,6 +54,9 @@ namespace Aetherlands.UI
         bool lastIsMaxLevel;
         string lastDisplayName;
         bool lastPotionSelected;
+        int lastLevelUpLevel;
+        VitalsSettings lastLevelUpSettings;
+        bool hasLevelUpContext;
 
         float levelUpTimer;
         float feedbackTimer;
@@ -113,13 +118,13 @@ namespace Aetherlands.UI
             lvBadgeRect.anchorMax = new Vector2(1f, 0f);
             lvBadgeRect.pivot = new Vector2(1f, 0f);
             lvBadgeRect.anchoredPosition = new Vector2(2f, -2f);
-            lvBadgeRect.sizeDelta = new Vector2(38f, 19f);
+            lvBadgeRect.sizeDelta = new Vector2(46f, 19f);
 
             levelText = CoastalUiFactory.CreateText(
                 "LevelLabel",
                 lvBadge.transform,
                 font,
-                "Lv.1",
+                GameLocalization.TF("Lv.{0}", "Cấp {0}", 1),
                 11,
                 CoastalUiPixelArt.LanternGlow,
                 TextAnchor.MiddleCenter,
@@ -215,13 +220,13 @@ namespace Aetherlands.UI
                 UnityEngine.UI.Image.Type.Sliced,
                 false,
                 out var potionRect);
-            CoastalUiFactory.SetTopLeft(potionRect, barsX + 110f, -73f, 84f, 20f);
+            CoastalUiFactory.SetTopLeft(potionRect, barsX + 110f, -73f, 96f, 20f);
 
-            var potionHintText = CoastalUiFactory.CreateText(
+            potionHintText = CoastalUiFactory.CreateText(
                 "PotionHintLabel",
                 potionHintBadge.transform,
                 font,
-                "[F] Potion",
+                GameLocalization.T("[F] Potion", "[F] Hồi máu"),
                 10,
                 CoastalUiPixelArt.SelectIceWhite,
                 TextAnchor.MiddleCenter,
@@ -409,6 +414,30 @@ namespace Aetherlands.UI
             }
         }
 
+        public void RefreshLocalization(PlayerVitals vitals)
+        {
+            if (potionHintText != null)
+            {
+                potionHintText.text = GameLocalization.T("[F] Potion", "[F] Hồi máu");
+            }
+
+            lastLevel = -1;
+            lastXp = -1;
+            if (vitals != null)
+            {
+                RefreshVitals(vitals);
+            }
+            else if (levelText != null)
+            {
+                levelText.text = GameLocalization.TF("Lv.{0}", "Cấp {0}", 1);
+            }
+
+            if (levelUpTimer > 0f && hasLevelUpContext && levelUpText != null)
+            {
+                levelUpText.text = FormatLevelUpText(lastLevelUpLevel, lastLevelUpSettings);
+            }
+        }
+
         public void RefreshVitals(PlayerVitals vitals)
         {
             if (vitals == null) return;
@@ -418,7 +447,7 @@ namespace Aetherlands.UI
             if (model.Level != lastLevel)
             {
                 lastLevel = model.Level;
-                levelText.text = string.Concat("Lv.", lastLevel.ToString());
+                levelText.text = GameLocalization.TF("Lv.{0}", "Cấp {0}", lastLevel);
             }
 
             if (model.CurrentHp != lastHp || model.MaxHp != lastMaxHp)
@@ -444,21 +473,27 @@ namespace Aetherlands.UI
                 lastIsMaxLevel = model.IsMaxLevel;
                 SetBarFill(xpFillRect, model.XpRatio);
                 xpText.text = lastIsMaxLevel
-                    ? "MAX"
+                    ? GameLocalization.T("MAX", "TỐI ĐA")
                     : string.Concat(lastXp.ToString(), " / ", lastXpToNext.ToString());
             }
         }
 
+        static string FormatLevelUpText(int newLevel, VitalsSettings settings)
+        {
+            return GameLocalization.TF(
+                "LEVEL UP!  Lv.{0}   +{1} HP   +{2} MP",
+                "LÊN CẤP!  Cấp {0}   +{1} HP   +{2} MP",
+                newLevel,
+                settings.HpPerLevel,
+                settings.ManaPerLevel);
+        }
+
         public void ShowLevelUp(int newLevel, VitalsSettings settings)
         {
-            levelUpText.text = string.Concat(
-                "LEVEL UP!  Lv.",
-                newLevel.ToString(),
-                "   +",
-                settings.HpPerLevel.ToString(),
-                " HP   +",
-                settings.ManaPerLevel.ToString(),
-                " MP");
+            lastLevelUpLevel = newLevel;
+            lastLevelUpSettings = settings;
+            hasLevelUpContext = true;
+            levelUpText.text = FormatLevelUpText(newLevel, settings);
             levelUpTimer = LevelUpTotalDuration;
             levelUpGroup.alpha = 1f;
             if (!levelUpObj.activeSelf)

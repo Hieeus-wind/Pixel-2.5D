@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Aetherlands.Economy
 {
     /// <summary>
-    /// 100% code-generated 16x16 FilterMode.Point RPG pixel art for all 12 coastal items.
+    /// 100% code-generated 16x16 FilterMode.Point RPG pixel art for all 30 coastal, forest, and nocturnal items.
     /// Produces crisp dark-ink (#181425) outlined icons for both UGUI slots and world-space held hands.
     /// </summary>
     public static class ItemPixelArt
@@ -375,6 +375,279 @@ namespace Aetherlands.Economy
             "................"
         };
 
+        // Ancient Oak Wood (cut highland oak log with warm rings, bark ridges, and moss leaf)
+        private static readonly string[] PatternAncientOakWood =
+        {
+            "................",
+            ".........KK.....",
+            "........KggK....",
+            "......KKKggKK...",
+            "....KKhWWWWbbK..",
+            "...KhWWWWWbbwK..",
+            "..KhWWbbWbbwwK..",
+            ".KKKWWbbbbbwwK..",
+            "KrrrKWWbbbbwwK..",
+            "KrlrKWWbbbwwK...",
+            "KrrrKWWbbwwK....",
+            ".KKKWWbbwwK.....",
+            "..KWWbbwwK......",
+            "...KbbwwK.......",
+            "....KKKK........",
+            "................"
+        };
+
+        // Forest Herb (lush emerald triple-leaf herb sprig with dew highlights)
+        private static readonly string[] PatternForestHerb =
+        {
+            "................",
+            "......KKKK......",
+            ".....KllggK.....",
+            "....KlplggGK....",
+            ".KKKKllggGKKKK..",
+            "KllggKggGKggllK.",
+            "KlplgKggGKglplK.",
+            ".KggGKKGKKGggK..",
+            "..KKGGKsKGGKK...",
+            "....KKKsKKK.....",
+            ".......KsK......",
+            "......KsGK......",
+            "......KsK.......",
+            ".....KsGK.......",
+            ".....KKK........",
+            "................"
+        };
+
+        // Blue Crystal (faceted resonant cyan-azure crystal cluster with specular glint)
+        private static readonly string[] PatternBlueCrystal =
+        {
+            ".......KK.......",
+            "......KppK......",
+            ".....KplccK.....",
+            ".....KplcaK.....",
+            "..KK.KplcaK.KK..",
+            ".KpcKKplcaKKpcK.",
+            ".KpcaKplcaKpcaK.",
+            ".KpcaKplcaKpcaK.",
+            ".KpadKplcdKpadK.",
+            "..KpdKplcdKpdK..",
+            "..KaddplcdaddK..",
+            "...KddplcddKK...",
+            "...KKddddKK.....",
+            "....KKKKKK......",
+            "................",
+            "................"
+        };
+
+        // Crystal Blade (aether-forged cyan crystalline sword with silver-gold crossguard)
+        private static readonly string[] PatternCrystalBlade =
+        {
+            "...........KKK..",
+            "..........KppcK.",
+            ".........KppcaK.",
+            "........KppcaK..",
+            ".......KppcaK...",
+            "......KppcaK....",
+            ".....KppcaK.....",
+            "..KKKppcaK......",
+            ".KggKppcK.......",
+            "..KKggGK........",
+            "....KgbGK.......",
+            "....KbKKgK......",
+            "..KKbK.KggK.....",
+            ".KccK...KK......",
+            ".KaaK...........",
+            "..KK............"
+        };
+
+        // Oak Buckler (round iron-rimmed ancient oak shield with steel boss)
+        private static readonly string[] PatternOakBuckler =
+        {
+            "................",
+            ".....KKKKKK.....",
+            "...KKssssssKK...",
+            "..KsKKhWWwKKsK..",
+            ".KsKhWWhWWwbKsK.",
+            ".KsKWWKssKwbKsK.",
+            ".KsKWWKpsKwbKsK.",
+            ".KsKWWKssKwbKsK.",
+            ".KsKWWKSSKwbKsK.",
+            ".KsKWWbWWbwbKsK.",
+            ".KsKbbWbbwbbKsK.",
+            "..KSSKKbbKKSSK..",
+            "...KKSSSSSSKK...",
+            ".....KKKKKK.....",
+            "................",
+            "................"
+        };
+
+        // Reef Mail (shell-plated coastal hauberk with coral-teal scales and steel trim)
+        private static readonly string[] PatternReefMail =
+        {
+            "................",
+            "..KKKK....KKKK..",
+            ".KssllKKKKllssK.",
+            "KsllttKSSKttllsK",
+            "KsttttKccKttttSK",
+            ".KKtttctcttttKK.",
+            "...KstctcttsK...",
+            "...KsttttttSK...",
+            "...KstctcttsK...",
+            "...KsttttttSK...",
+            "...KSSccccSSK...",
+            "...KsttttttSK...",
+            "...KstctcttsK...",
+            "...KSSddddSSK...",
+            "....KKKKKKKK....",
+            "................"
+        };
+
+        // Tidecaller Ring (ornate silver-gold band topped with glowing aqua pearl gem)
+        private static readonly string[] PatternTidecallerRing =
+        {
+            ".......p........",
+            "......pgp.......",
+            ".....KKKKK......",
+            "....KllpppK.....",
+            "....KlaaapK.....",
+            "...KKddaaaKK....",
+            "..KggKKKKKggK...",
+            ".KgGK.....KGgK..",
+            ".KgK.......KgK..",
+            ".KgK.......KgK..",
+            ".KGGK.....KGGK..",
+            "..KGGK...KGGK...",
+            "...KGGKKKGGK....",
+            "....KKGGGKK.....",
+            "......KKK.......",
+            "................"
+        };
+
+        // Herbal Tonic (emerald-teal glass flask restoring HP and Mana)
+        private static readonly string[] PatternHerbalTonic =
+        {
+            "......KKKK......",
+            ".....KccCCK.....",
+            ".....KccCCK.....",
+            "....KKggggKK....",
+            "....KGggggGK....",
+            ".....KGGGGK.....",
+            "....KGG..GGK....",
+            "...KGGllllGGK...",
+            "..KGGppeeelGGK..",
+            "..KGppeeeeedGK..",
+            "..KGppeeeeedGK..",
+            "..KGpeeeeeedGK..",
+            "..KGGeeeeedGGK..",
+            "...KGGddddGGK...",
+            "....KKKKKKKK....",
+            "................"
+        };
+
+        // Aether Lantern (handheld brass-and-crystal lantern with warm amber-cyan aether core)
+        private static readonly string[] PatternAetherLantern =
+        {
+            ".....KKKKKK.....",
+            "....KyyKKyyK....",
+            "....Kyy..yyK....",
+            ".....KKBBKK.....",
+            "...KKyyBByyKK...",
+            "..KBBBBBBBBbbK..",
+            "...KBCcffcCBK...",
+            "...KBcfppfCBK...",
+            "...KBcoppoCBK...",
+            "...KBcoffcCBK...",
+            "...KBCcoocCBK...",
+            "...KBCccccCBK...",
+            "..KBBBBBBBBbbK..",
+            "...KyyBBBBbbK...",
+            "....KKKKKKKK....",
+            "................"
+        };
+
+        // Moonshard (crescent-faceted luminous violet-silver nocturnal crystal shard)
+        private static readonly string[] PatternMoonshard =
+        {
+            "..........p.....",
+            ".......KKK......",
+            "......KppvK.....",
+            ".....KplvvK.....",
+            "....KplvvdK.....",
+            "...KplvvddK.....",
+            "...KplvvK.......",
+            "..KplvvK........",
+            "..KplvvK...p....",
+            "..KplvvK..plp...",
+            "..KplvvKK..p....",
+            "...KplvvdKK.....",
+            "...KplvvvddKK...",
+            "....KKlvvvddK...",
+            "......KKKKKK....",
+            "................"
+        };
+
+        // Moonlight Squid (translucent violet-silver nocturnal squid with luminous eyes & tentacles)
+        private static readonly string[] PatternMoonlightSquid =
+        {
+            "......KKKK......",
+            ".....KplllK.....",
+            "....KplvvlK.....",
+            "...KplvvvvlK....",
+            "..KflvvvvvlfK...",
+            ".KfflvvvvvlffK..",
+            "..KKlvvvvvvKK...",
+            "...KlvvvvvvlK...",
+            "...KlvKpwKvlK...",
+            "...KlvKwwKvlK...",
+            "....KKvvvvKK....",
+            "...KfKvvvKvfK...",
+            "..KfK.KvK.KvfK..",
+            "..KfK.KfK..KfK..",
+            "...K...K....K...",
+            "................"
+        };
+
+        // Abyssal Angler (deep-indigo nocturnal hunter with glowing cyan-gold esca lure)
+        private static readonly string[] PatternAbyssalAngler =
+        {
+            "...........KKK..",
+            "..........KccCK.",
+            "........KKKcpCK.",
+            ".......KcK.KKK..",
+            "....KKKKcK......",
+            "..KKBBBBBBKK....",
+            ".KffBBBBBBBBKK..",
+            "KffKBBBBBBKpwBK.",
+            "KffKBBccBBKwwBK.",
+            ".KfKBBBBBBBBBKK.",
+            "KffKBBBKKpKpKK..",
+            "KffKBBBKKKpKK...",
+            ".KKKBBBBBBBBK...",
+            "....KKffBBKK....",
+            "......KKKK......",
+            "................"
+        };
+
+        // Starlight Koi (celestial midnight-blue & pearl koi with starlight golden-cyan spots)
+        private static readonly string[] PatternStarlightKoi =
+        {
+            "................",
+            ".....KKKKKK.....",
+            "...KKffggffKK...",
+            ".KKffBBBBBBffK..",
+            "KffKBBpBBBggBBK.",
+            "KffKBBBBBBKpwBK.",
+            ".KfKBBggBBKwwBK.",
+            ".KfKllllBBpBBBK.",
+            ".KfKllllllBBBBK.",
+            "KffKllglllllllK.",
+            "KffKllllllpKKK..",
+            ".KKKllfffflK....",
+            "....KKffffK.....",
+            "......KKKK......",
+            "................",
+            "................"
+        };
+
         // Fallback coastal emblem for unknown item IDs
         private static readonly string[] PatternFallback =
         {
@@ -573,6 +846,58 @@ namespace Aetherlands.Economy
 
                 case ItemIds.ManaElixir:
                     Stamp(pixels, PatternManaElixir, ResolveManaElixirColor);
+                    break;
+
+                case ItemIds.AncientOakWood:
+                    Stamp(pixels, PatternAncientOakWood, ResolveAncientOakWoodColor);
+                    break;
+
+                case ItemIds.ForestHerb:
+                    Stamp(pixels, PatternForestHerb, ResolveForestHerbColor);
+                    break;
+
+                case ItemIds.BlueCrystal:
+                    Stamp(pixels, PatternBlueCrystal, ResolveBlueCrystalColor);
+                    break;
+
+                case ItemIds.CrystalBlade:
+                    Stamp(pixels, PatternCrystalBlade, ResolveCrystalBladeColor);
+                    break;
+
+                case ItemIds.OakBuckler:
+                    Stamp(pixels, PatternOakBuckler, ResolveOakBucklerColor);
+                    break;
+
+                case ItemIds.ReefMail:
+                    Stamp(pixels, PatternReefMail, ResolveReefMailColor);
+                    break;
+
+                case ItemIds.TidecallerRing:
+                    Stamp(pixels, PatternTidecallerRing, ResolveTidecallerRingColor);
+                    break;
+
+                case ItemIds.HerbalTonic:
+                    Stamp(pixels, PatternHerbalTonic, ResolveHerbalTonicColor);
+                    break;
+
+                case ItemIds.AetherLantern:
+                    Stamp(pixels, PatternAetherLantern, ResolveAetherLanternColor);
+                    break;
+
+                case ItemIds.Moonshard:
+                    Stamp(pixels, PatternMoonshard, ResolveMoonshardColor);
+                    break;
+
+                case ItemIds.MoonlightSquid:
+                    Stamp(pixels, PatternMoonlightSquid, ResolveMoonlightSquidColor);
+                    break;
+
+                case ItemIds.AbyssalAngler:
+                    Stamp(pixels, PatternAbyssalAngler, ResolveAbyssalAnglerColor);
+                    break;
+
+                case ItemIds.StarlightKoi:
+                    Stamp(pixels, PatternStarlightKoi, ResolveStarlightKoiColor);
                     break;
 
                 default:
@@ -801,6 +1126,202 @@ namespace Aetherlands.Economy
                 case 'b': return new Color32(62, 150, 242, 255);
                 case 'l': return new Color32(138, 224, 255, 255);
                 case 'p': return new Color32(255, 255, 255, 255);
+                default: return Clear;
+            }
+        }
+
+        private static Color32 ResolveAncientOakWoodColor(char c)
+        {
+            switch (c)
+            {
+                case 'K': return Ink;
+                case 'h': return new Color32(216, 162, 102, 255);
+                case 'W': return new Color32(158, 102, 56, 255);
+                case 'b': return new Color32(114, 68, 38, 255);
+                case 'w': return new Color32(78, 44, 26, 255);
+                case 'r': return new Color32(236, 200, 146, 255);
+                case 'l': return new Color32(186, 134, 82, 255);
+                case 'g': return new Color32(106, 188, 92, 255);
+                default: return Clear;
+            }
+        }
+
+        private static Color32 ResolveForestHerbColor(char c)
+        {
+            switch (c)
+            {
+                case 'K': return Ink;
+                case 'p': return new Color32(232, 255, 214, 255);
+                case 'l': return new Color32(142, 224, 114, 255);
+                case 'g': return new Color32(72, 176, 86, 255);
+                case 'G': return new Color32(42, 122, 62, 255);
+                case 's': return new Color32(118, 168, 78, 255);
+                default: return Clear;
+            }
+        }
+
+        private static Color32 ResolveBlueCrystalColor(char c)
+        {
+            switch (c)
+            {
+                case 'K': return SlateOutline;
+                case 'p': return new Color32(240, 255, 255, 255);
+                case 'l': return new Color32(148, 240, 255, 255);
+                case 'c': return new Color32(72, 198, 246, 255);
+                case 'a': return new Color32(42, 138, 214, 255);
+                case 'd': return new Color32(28, 78, 152, 255);
+                default: return Clear;
+            }
+        }
+
+        private static Color32 ResolveCrystalBladeColor(char c)
+        {
+            switch (c)
+            {
+                case 'K': return SlateOutline;
+                case 'p': return new Color32(238, 255, 255, 255);
+                case 'c': return new Color32(106, 226, 252, 255);
+                case 'a': return new Color32(44, 146, 214, 255);
+                case 'g': return new Color32(240, 200, 108, 255);
+                case 'G': return new Color32(168, 122, 52, 255);
+                case 'b': return new Color32(58, 74, 114, 255);
+                default: return Clear;
+            }
+        }
+
+        private static Color32 ResolveOakBucklerColor(char c)
+        {
+            switch (c)
+            {
+                case 'K': return SlateOutline;
+                case 'p': return new Color32(244, 250, 255, 255);
+                case 's': return new Color32(188, 206, 222, 255);
+                case 'S': return new Color32(110, 128, 148, 255);
+                case 'h': return new Color32(218, 166, 106, 255);
+                case 'W': return new Color32(162, 106, 58, 255);
+                case 'b': return new Color32(118, 72, 40, 255);
+                case 'w': return new Color32(84, 48, 28, 255);
+                default: return Clear;
+            }
+        }
+
+        private static Color32 ResolveReefMailColor(char c)
+        {
+            switch (c)
+            {
+                case 'K': return SlateOutline;
+                case 's': return new Color32(204, 220, 234, 255);
+                case 'S': return new Color32(118, 138, 158, 255);
+                case 'l': return new Color32(138, 226, 218, 255);
+                case 't': return new Color32(56, 158, 164, 255);
+                case 'd': return new Color32(34, 96, 112, 255);
+                case 'c': return new Color32(236, 162, 132, 255);
+                default: return Clear;
+            }
+        }
+
+        private static Color32 ResolveTidecallerRingColor(char c)
+        {
+            switch (c)
+            {
+                case 'K': return SlateOutline;
+                case 'p': return new Color32(255, 255, 255, 255);
+                case 'l': return new Color32(196, 248, 248, 255);
+                case 'a': return new Color32(94, 212, 224, 255);
+                case 'd': return new Color32(48, 134, 162, 255);
+                case 'g': return new Color32(246, 208, 114, 255);
+                case 'G': return new Color32(174, 128, 54, 255);
+                default: return Clear;
+            }
+        }
+
+        private static Color32 ResolveHerbalTonicColor(char c)
+        {
+            switch (c)
+            {
+                case 'K': return SlateOutline;
+                case 'c': return new Color32(184, 125, 75, 255);
+                case 'C': return new Color32(122, 76, 42, 255);
+                case 'g': return new Color32(156, 194, 217, 255);
+                case 'G': return new Color32(216, 240, 255, 255);
+                case 'd': return new Color32(32, 124, 92, 255);
+                case 'e': return new Color32(72, 204, 138, 255);
+                case 'l': return new Color32(162, 246, 196, 255);
+                case 'p': return new Color32(255, 255, 255, 255);
+                default: return Clear;
+            }
+        }
+
+        private static Color32 ResolveAetherLanternColor(char c)
+        {
+            switch (c)
+            {
+                case 'K': return Ink;
+                case 'b': return new Color32(108, 72, 36, 255);
+                case 'B': return new Color32(186, 134, 58, 255);
+                case 'y': return new Color32(240, 204, 114, 255);
+                case 'C': return new Color32(64, 178, 214, 255);
+                case 'c': return new Color32(138, 238, 248, 255);
+                case 'o': return new Color32(246, 166, 62, 255);
+                case 'f': return new Color32(255, 224, 116, 255);
+                case 'p': return new Color32(255, 252, 232, 255);
+                default: return Clear;
+            }
+        }
+
+        private static Color32 ResolveMoonshardColor(char c)
+        {
+            switch (c)
+            {
+                case 'K': return Ink;
+                case 'p': return new Color32(248, 250, 255, 255);
+                case 'l': return new Color32(212, 204, 255, 255);
+                case 'v': return new Color32(154, 126, 232, 255);
+                case 'd': return new Color32(92, 68, 168, 255);
+                default: return Clear;
+            }
+        }
+
+        private static Color32 ResolveMoonlightSquidColor(char c)
+        {
+            switch (c)
+            {
+                case 'K': return Ink;
+                case 'p': return new Color32(246, 252, 255, 255);
+                case 'l': return new Color32(204, 218, 255, 255);
+                case 'v': return new Color32(138, 122, 204, 255);
+                case 'f': return new Color32(92, 82, 152, 255);
+                case 'w': return new Color32(170, 244, 255, 255);
+                default: return Clear;
+            }
+        }
+
+        private static Color32 ResolveAbyssalAnglerColor(char c)
+        {
+            switch (c)
+            {
+                case 'K': return Ink;
+                case 'B': return new Color32(48, 56, 92, 255);
+                case 'f': return new Color32(34, 40, 70, 255);
+                case 'C': return new Color32(62, 186, 224, 255);
+                case 'c': return new Color32(138, 244, 255, 255);
+                case 'p': return new Color32(255, 248, 218, 255);
+                case 'w': return new Color32(240, 196, 92, 255);
+                default: return Clear;
+            }
+        }
+
+        private static Color32 ResolveStarlightKoiColor(char c)
+        {
+            switch (c)
+            {
+                case 'K': return Ink;
+                case 'B': return new Color32(62, 82, 154, 255);
+                case 'l': return new Color32(228, 238, 255, 255);
+                case 'f': return new Color32(148, 178, 244, 255);
+                case 'g': return new Color32(255, 224, 114, 255);
+                case 'p': return new Color32(255, 254, 240, 255);
+                case 'w': return new Color32(180, 244, 255, 255);
                 default: return Clear;
             }
         }

@@ -392,6 +392,8 @@ namespace Aetherlands.Networking
                     Bags.Set(empty, new TravelerBag { Owner = player, Shells = 3, Pearls = 2 });
                 }
             }
+
+            ProcessPeerWorldRequests();
         }
 
         private void ReconcileExchangeAfterMasterHandover()
@@ -574,6 +576,11 @@ namespace Aetherlands.Networking
 
         private void AppendChat(NetworkString<_64> message, PlayerRef sender)
         {
+            if (!sender.IsNone && IsPlayerMuted(sender.PlayerId))
+            {
+                return;
+            }
+
             string body = message.ToString().Replace('\n', ' ').Replace('\r', ' ').Trim();
             if (body.Length == 0)
             {
@@ -582,6 +589,23 @@ namespace Aetherlands.Networking
 
             string senderLabel = ResolveSenderDisplayName(sender);
             ChatLog.Set(ChatCount % ChatLog.Length, $"{senderLabel}: {body}");
+            ChatCount++;
+        }
+
+        private void AppendSystemChat(string message)
+        {
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+
+            string body = (message ?? string.Empty).Replace('\n', ' ').Replace('\r', ' ').Trim();
+            if (body.Length == 0)
+            {
+                return;
+            }
+
+            ChatLog.Set(ChatCount % ChatLog.Length, $"[SYSTEM] {body}");
             ChatCount++;
         }
 

@@ -6,6 +6,26 @@ using Rng = System.Random;
 namespace Aetherlands.Coast.Editor
 {
     /// <summary>
+    /// Typed placement anchor for a procedural HD-2D <see cref="PixelFoliageProp"/>
+    /// emitted by landscape builders and instantiated by <see cref="CoastalMultiSceneBaker"/>.
+    /// </summary>
+    public readonly struct PixelFoliageAnchor
+    {
+        public readonly PixelFoliageKind Kind;
+        public readonly Vector3 Position;
+        public readonly int Variant;
+        public readonly float Scale;
+
+        public PixelFoliageAnchor(PixelFoliageKind kind, Vector3 position, int variant, float scale = 1f)
+        {
+            Kind = kind;
+            Position = position;
+            Variant = variant;
+            Scale = scale;
+        }
+    }
+
+    /// <summary>
     /// Deterministic procedural 2.5D mesh builder for 11_CoastalVillage (Hub Map).
     /// Matches the lush 16-bit fantasy pixel-art reference: terraced warm-earth cliffs with
     /// emerald grass overhangs, teal-shingled cottages with glowing windows/flowerboxes/chimneys,
@@ -16,6 +36,11 @@ namespace Aetherlands.Coast.Editor
     public sealed class CoastalVillageLandscape
     {
         public readonly Dictionary<string, CoastalMesh> surfaces = new Dictionary<string, CoastalMesh>();
+        public readonly List<Vector3> TreeAnchors = new List<Vector3>();
+        public readonly List<Vector3> FlowerAnchors = new List<Vector3>();
+        public readonly List<Vector3> MushroomAnchors = new List<Vector3>();
+        public readonly List<PixelFoliageAnchor> PropAnchors = new List<PixelFoliageAnchor>();
+        public readonly List<Vector3> LanternLightPositions = new List<Vector3>();
         readonly Rng random;
 
         CoastalMesh wood => surfaces["Wood"];
@@ -67,6 +92,13 @@ namespace Aetherlands.Coast.Editor
             FlowerBed(10.6f, 2.2f, 2.0f, 1.1f);
             FlowerBed(-5.6f, -3.4f, 2.0f, 1.1f);
 
+            // Lush garden shrubs tucked beside cottages & south fences (clear of paths/colliders)
+            PropAnchors.Add(new PixelFoliageAnchor(PixelFoliageKind.GardenBush, P(-10.5f, 0f, 6.2f), 0, 0.96f));
+            PropAnchors.Add(new PixelFoliageAnchor(PixelFoliageKind.GardenBush, P(4.2f, 0f, 7.8f), 1, 0.92f));
+            PropAnchors.Add(new PixelFoliageAnchor(PixelFoliageKind.GardenBush, P(10.5f, 0f, 6.2f), 2, 1.02f));
+            PropAnchors.Add(new PixelFoliageAnchor(PixelFoliageKind.GardenBush, P(-3.8f, 0f, -11.9f), 1, 0.90f));
+            PropAnchors.Add(new PixelFoliageAnchor(PixelFoliageKind.GardenBush, P(3.8f, 0f, -11.9f), 2, 0.94f));
+
             // Picket Fences & Signposts
             Fence(-3.8f, 12.8f, -1.5f, 12.8f);
             Fence(1.5f, 12.8f, 3.8f, 12.8f);
@@ -75,20 +107,25 @@ namespace Aetherlands.Coast.Editor
             Signpost(2.5f, -5.2f);
             Signpost(11.6f, -2.2f);
 
-            // Lush Broadleaf Golden-Green Fantasy Trees (with hanging lanterns)
-            BroadleafTree(P(-12.0f, 0f, -4.4f), 3.6f, hasLantern: true);
-            BroadleafTree(P(-11.4f, 0f, 7.4f), 4.0f, hasLantern: false);
-            BroadleafTree(P(11.8f, 0f, 6.2f), 3.9f, hasLantern: false);
-            BroadleafTree(P(10.6f, 0f, -6.2f), 3.7f, hasLantern: true);
-            BroadleafTree(P(4.6f, 0f, -10.2f), 3.5f, hasLantern: false);
-            BroadleafTree(P(-4.8f, 0f, -10.4f), 3.6f, hasLantern: false);
+            // Deterministic HD-2D PixelFoliageProp anchors for Broadleaf Trees (replacing blocky cube canopies)
+            TreeAnchors.Add(P(-12.0f, 0f, -4.4f));
+            TreeAnchors.Add(P(-11.4f, 0f, 7.4f));
+            TreeAnchors.Add(P(11.8f, 0f, 6.2f));
+            TreeAnchors.Add(P(10.6f, 0f, -6.2f));
+            TreeAnchors.Add(P(4.6f, 0f, -10.2f));
+            TreeAnchors.Add(P(-4.8f, 0f, -10.4f));
+            TreeAnchors.Add(P(-10.8f, 0f, 10.6f));
+            TreeAnchors.Add(P(10.8f, 0f, 10.4f));
+            TreeAnchors.Add(P(11.6f, 0f, -3.2f));
 
-            // Red-and-White Toadstool Mushrooms
-            Toadstool(-10.8f, -2.8f);
-            Toadstool(11.8f, 4.2f);
-            Toadstool(5.8f, -8.8f);
-            Toadstool(-6.2f, -8.6f);
-            Toadstool(9.4f, -4.8f);
+            // Deterministic HD-2D PixelFoliageProp anchors for Red-and-White Toadstool Mushrooms
+            MushroomAnchors.Add(P(-10.8f, 0f, -2.8f));
+            MushroomAnchors.Add(P(11.8f, 0f, 4.2f));
+            MushroomAnchors.Add(P(5.8f, 0f, -8.8f));
+            MushroomAnchors.Add(P(-6.2f, 0f, -8.6f));
+            MushroomAnchors.Add(P(9.4f, 0f, -4.8f));
+            MushroomAnchors.Add(P(-11.2f, 0f, 5.6f));
+            MushroomAnchors.Add(P(11.2f, 0f, 8.2f));
 
             // Floating Lily Pads on turquoise water
             LilyPad(17.5f, -3.4f);
@@ -104,6 +141,16 @@ namespace Aetherlands.Coast.Editor
             LanternPost(5.2f, -4.6f);
             LanternPost(-5.2f, 4.6f);
             LanternPost(5.2f, 4.6f);
+
+            // Warm golden lantern light positions (Fountain, Portal Arch, Plaza posts, East Pier)
+            LanternLightPositions.Add(P(0f, 2.15f, 0f));
+            LanternLightPositions.Add(P(-1.25f, 2.28f, -13.1f));
+            LanternLightPositions.Add(P(1.25f, 2.28f, -13.1f));
+            LanternLightPositions.Add(P(-5.2f, 2.35f, -4.6f));
+            LanternLightPositions.Add(P(5.2f, 2.35f, -4.6f));
+            LanternLightPositions.Add(P(-5.2f, 2.35f, 4.6f));
+            LanternLightPositions.Add(P(5.2f, 2.35f, 4.6f));
+            LanternLightPositions.Add(P(20.15f, 2.35f, 1.22f));
         }
 
         void Island(float x, float z, float rx, float rz, float top, bool scatterFoliage)
@@ -157,7 +204,6 @@ namespace Aetherlands.Coast.Editor
 
             if (!scatterFoliage) return;
 
-            Color[] wildflowerCols = { C("ffe96b"), C("ff7ea2"), C("ffffff"), C("7cd4ff") };
             for (int i = 0; i < 190; i++)
             {
                 float dx = Range(-1f, 1f), dz = Range(-1f, 1f);
@@ -169,16 +215,15 @@ namespace Aetherlands.Coast.Editor
                 if (wx < -6.4f && wx > -12.0f && wz > -0.6f && wz < 4.2f) continue;
 
                 var root = P(wx, 0.02f, wz);
-                for (int j = 0; j < 4; j++)
+                for (int j = 0; j < 3; j++)
                 {
                     var a = root + P(Range(-0.10f, 0.10f), 0f, Range(-0.10f, 0.10f));
-                    float ht = Range(0.10f, 0.28f);
+                    float ht = Range(0.10f, 0.24f);
                     detail.Face(a, a + P(0.06f, 0f, 0f), a + P(0.10f, ht, 0.03f), a + P(0.05f, ht * 0.65f, 0f), j % 2 == 0 ? C("a3e056") : C("4a943d"));
                 }
-                if (i % 7 == 0)
+                if (i % 6 == 0 && FlowerAnchors.Count < 26)
                 {
-                    Color fCol = wildflowerCols[i % wildflowerCols.Length];
-                    detail.Box(root + P(0f, 0.14f, 0f), P(0.14f, 0.10f, 0.14f), fCol);
+                    FlowerAnchors.Add(P(wx, 0f, wz));
                 }
             }
         }
@@ -199,6 +244,56 @@ namespace Aetherlands.Coast.Editor
             sand.Face(P(-1.5f, 0.012f, 4.0f), P(1.5f, 0.012f, 4.0f), P(1.5f, 0.012f, 13.0f), P(-1.5f, 0.012f, 13.0f), Shade(0.94f, 1.0f));
             sand.Face(P(-10.2f, 0.012f, -1.4f), P(-5.0f, 0.012f, -1.4f), P(-5.0f, 0.012f, 1.4f), P(-10.2f, 0.012f, 1.4f), Shade(0.94f, 1.0f));
             sand.Face(P(5.0f, 0.012f, -1.4f), P(14.2f, 0.012f, -1.4f), P(14.2f, 0.012f, 1.4f), P(5.0f, 0.012f, 1.4f), Shade(0.94f, 1.0f));
+
+            // Warm crafted stone curb border trim along the plaza perimeter and all 4 cobblestone roads
+            // Plaza South & North borders (leaving openings for S/N roads at x = -1.5..+1.5)
+            StoneCurbRun(P(-5.05f, 0f, -4.05f), P(-1.60f, 0f, -4.05f));
+            StoneCurbRun(P(1.60f, 0f, -4.05f), P(5.05f, 0f, -4.05f));
+            StoneCurbRun(P(-5.05f, 0f, 4.05f), P(-1.60f, 0f, 4.05f));
+            StoneCurbRun(P(1.60f, 0f, 4.05f), P(5.05f, 0f, 4.05f));
+
+            // Plaza West & East borders (leaving openings for W/E roads at z = -1.4..+1.4)
+            StoneCurbRun(P(-5.05f, 0f, -4.05f), P(-5.05f, 0f, -1.50f));
+            StoneCurbRun(P(-5.05f, 0f, 1.50f), P(-5.05f, 0f, 4.05f));
+            StoneCurbRun(P(5.05f, 0f, -4.05f), P(5.05f, 0f, -1.50f));
+            StoneCurbRun(P(5.05f, 0f, 1.50f), P(5.05f, 0f, 4.05f));
+
+            // South & North road curbs
+            StoneCurbRun(P(-1.58f, 0f, -13.2f), P(-1.58f, 0f, -4.15f));
+            StoneCurbRun(P(1.58f, 0f, -13.2f), P(1.58f, 0f, -4.15f));
+            StoneCurbRun(P(-1.58f, 0f, 4.15f), P(-1.58f, 0f, 12.6f));
+            StoneCurbRun(P(1.58f, 0f, 4.15f), P(1.58f, 0f, 12.6f));
+
+            // West & East road curbs
+            StoneCurbRun(P(-9.8f, 0f, -1.48f), P(-5.15f, 0f, -1.48f));
+            StoneCurbRun(P(-9.8f, 0f, 1.48f), P(-5.15f, 0f, 1.48f));
+            StoneCurbRun(P(5.15f, 0f, -1.48f), P(13.4f, 0f, -1.48f));
+            StoneCurbRun(P(5.15f, 0f, 1.48f), P(13.4f, 0f, 1.48f));
+        }
+
+        void StoneCurbRun(Vector3 start, Vector3 end)
+        {
+            Vector3 delta = end - start;
+            float len = delta.magnitude;
+            if (len < 0.25f) return;
+            Vector3 dir = delta / len;
+            bool alongX = Mathf.Abs(dir.x) > Mathf.Abs(dir.z);
+            int stones = Mathf.Max(2, Mathf.RoundToInt(len / 0.85f));
+            Color warmCurb = C("cec2ab");
+            for (int i = 0; i < stones; i++)
+            {
+                float t0 = i / (float)stones;
+                float t1 = (i + 1) / (float)stones;
+                Vector3 mid = Vector3.Lerp(start, end, (t0 + t1) * 0.5f);
+                float segLen = (len / stones) * Range(0.84f, 0.96f);
+                float thickness = Range(0.24f, 0.34f);
+                float jitter = Range(-0.04f, 0.04f);
+                float h = Range(0.065f, 0.095f);
+                Vector3 pos = alongX ? P(mid.x, h * 0.5f, mid.z + jitter) : P(mid.x + jitter, h * 0.5f, mid.z);
+                Vector3 size = alongX ? P(segLen, h, thickness) : P(thickness, h, segLen);
+                float shade = Range(0.88f, 1.0f);
+                rock.Box(pos, size, new Color(warmCurb.r * shade, warmCurb.g * shade, warmCurb.b * shade, 1f));
+            }
         }
 
         void FlowerFountain(float cx, float cz)
@@ -207,15 +302,18 @@ namespace Aetherlands.Coast.Editor
             rock.Tube(P(cx, 0f, cz), P(cx, 0.62f, cz), 1.38f, 1.42f, 14, Shade(0.92f, 1.0f));
             detail.Face(P(cx - 1.02f, 0.56f, cz - 1.02f), P(cx + 1.02f, 0.56f, cz - 1.02f), P(cx + 1.02f, 0.56f, cz + 1.02f), P(cx - 1.02f, 0.56f, cz + 1.02f), C("3cc4d8"));
 
-            // Lush flower ring around the fountain rim (matching reference image!)
-            Color[] petals = { C("ff6b7a"), C("ffd859"), C("ff9ed2"), C("8ae6ff"), C("ffffff") };
-            for (int i = 0; i < 14; i++)
+            // Lush HD-2D pixel-art flower ring around the fountain rim
+            const int bouquetCount = 10;
+            for (int i = 0; i < bouquetCount; i++)
             {
-                float a = i * 2f * Mathf.PI / 14f;
-                float fx = cx + Mathf.Cos(a) * 1.28f;
-                float fz = cz + Mathf.Sin(a) * 1.28f;
-                detail.Box(P(fx, 0.66f, fz), P(0.30f, 0.14f, 0.30f), C("4fa842"));
-                detail.Box(P(fx, 0.76f, fz), P(0.18f, 0.14f, 0.18f), petals[i % petals.Length]);
+                float a = i * 2f * Mathf.PI / bouquetCount;
+                float fx = cx + Mathf.Cos(a) * 1.26f;
+                float fz = cz + Mathf.Sin(a) * 1.26f;
+                PropAnchors.Add(new PixelFoliageAnchor(
+                    PixelFoliageKind.FlowerbedBouquet,
+                    P(fx, 0.58f, fz),
+                    i % 3,
+                    Range(0.78f, 0.88f)));
             }
 
             // Central twin glowing streetlamp post rising from the fountain
@@ -272,17 +370,22 @@ namespace Aetherlands.Coast.Editor
             // Cozy timber door
             wood.Box(P(cx, 0.9f, cz - d * 0.5f - 0.06f), P(1.1f, 1.8f, 0.14f), Shade(0.82f, 0.88f));
 
-            // Warm glowing golden windows + flowerboxes
+            // Warm glowing golden windows + wooden flowerboxes with pixel-art bouquets
             float wx1 = cx - w * 0.30f, wx2 = cx + w * 0.30f, wz = cz - d * 0.5f - 0.07f;
+            Color soilDark = C("4d301e");
             wood.Box(P(wx1, 1.35f, wz), P(0.92f, 0.78f, 0.12f), Shade(0.7f, 0.75f));
             detail.Box(P(wx1, 1.35f, wz - 0.04f), P(0.72f, 0.58f, 0.08f), C("ffe885"));
             wood.Box(P(wx1, 0.86f, wz - 0.12f), P(0.92f, 0.22f, 0.24f), Shade(0.85f, 0.92f));
-            detail.Box(P(wx1, 1.02f, wz - 0.12f), P(0.78f, 0.14f, 0.18f), C("ff7ea2"));
+            detail.Box(P(wx1, 0.97f, wz - 0.12f), P(0.80f, 0.04f, 0.16f), soilDark);
+            PropAnchors.Add(new PixelFoliageAnchor(PixelFoliageKind.FlowerbedBouquet, P(wx1 - 0.20f, 0.96f, wz - 0.14f), 0, Range(0.52f, 0.58f)));
+            PropAnchors.Add(new PixelFoliageAnchor(PixelFoliageKind.FlowerbedBouquet, P(wx1 + 0.20f, 0.96f, wz - 0.14f), 2, Range(0.52f, 0.58f)));
 
             wood.Box(P(wx2, 1.35f, wz), P(0.92f, 0.78f, 0.12f), Shade(0.7f, 0.75f));
             detail.Box(P(wx2, 1.35f, wz - 0.04f), P(0.72f, 0.58f, 0.08f), C("ffe885"));
             wood.Box(P(wx2, 0.86f, wz - 0.12f), P(0.92f, 0.22f, 0.24f), Shade(0.85f, 0.92f));
-            detail.Box(P(wx2, 1.02f, wz - 0.12f), P(0.78f, 0.14f, 0.18f), C("ffd859"));
+            detail.Box(P(wx2, 0.97f, wz - 0.12f), P(0.80f, 0.04f, 0.16f), soilDark);
+            PropAnchors.Add(new PixelFoliageAnchor(PixelFoliageKind.FlowerbedBouquet, P(wx2 - 0.20f, 0.96f, wz - 0.14f), 1, Range(0.52f, 0.58f)));
+            PropAnchors.Add(new PixelFoliageAnchor(PixelFoliageKind.FlowerbedBouquet, P(wx2 + 0.20f, 0.96f, wz - 0.14f), 0, Range(0.52f, 0.58f)));
 
             // Stone chimney
             rock.Box(P(cx + w * 0.32f, wallH + 1.55f, cz + d * 0.18f), P(0.68f, 1.6f, 0.68f), Shade(0.86f, 0.94f));
@@ -346,55 +449,129 @@ namespace Aetherlands.Coast.Editor
 
         void GardenPlot(float cx, float cz, float w, float d)
         {
-            wood.Box(P(cx, 0.08f, cz), P(w + 0.24f, 0.16f, d + 0.24f), Shade(0.75f, 0.84f));
-            detail.Face(P(cx - w * 0.5f, 0.17f, cz - d * 0.5f), P(cx + w * 0.5f, 0.17f, cz - d * 0.5f), P(cx + w * 0.5f, 0.17f, cz + d * 0.5f), P(cx - w * 0.5f, 0.17f, cz + d * 0.5f), C("5c3a24"));
-            for (int ix = -1; ix <= 1; ix++)
+            float hw = w * 0.5f;
+            float hd = d * 0.5f;
+            float railThick = 0.14f;
+            float railH = 0.22f;
+
+            // Neat wooden-bordered raised bed (4 perimeter timber rails + 4 corner pegs)
+            wood.Box(P(cx, railH * 0.5f, cz - hd - railThick * 0.5f), P(w + railThick * 2f, railH, railThick), Shade(0.78f, 0.86f));
+            wood.Box(P(cx, railH * 0.5f, cz + hd + railThick * 0.5f), P(w + railThick * 2f, railH, railThick), Shade(0.74f, 0.82f));
+            wood.Box(P(cx - hw - railThick * 0.5f, railH * 0.5f, cz), P(railThick, railH, d), Shade(0.76f, 0.84f));
+            wood.Box(P(cx + hw + railThick * 0.5f, railH * 0.5f, cz), P(railThick, railH, d), Shade(0.76f, 0.84f));
+
+            float pegX = hw + railThick * 0.5f;
+            float pegZ = hd + railThick * 0.5f;
+            wood.Box(P(cx - pegX, 0.14f, cz - pegZ), P(0.18f, 0.28f, 0.18f), Shade(0.70f, 0.78f));
+            wood.Box(P(cx + pegX, 0.14f, cz - pegZ), P(0.18f, 0.28f, 0.18f), Shade(0.70f, 0.78f));
+            wood.Box(P(cx - pegX, 0.14f, cz + pegZ), P(0.18f, 0.28f, 0.18f), Shade(0.70f, 0.78f));
+            wood.Box(P(cx + pegX, 0.14f, cz + pegZ), P(0.18f, 0.28f, 0.18f), Shade(0.70f, 0.78f));
+
+            // Dark tilled earth trough base inside frame
+            Color soilTrough = C("472c1b");
+            Color soilSlope = C("5b3923");
+            Color soilCrest = C("69432a");
+            detail.Box(P(cx, 0.075f, cz), P(w, 0.15f, d), soilTrough);
+
+            // 3 sculpted dark tilled-soil furrow ridges running along X
+            float ridgeLen = w - 0.16f;
+            float ridgeHalfX = ridgeLen * 0.5f;
+            float ridgeBaseY = 0.145f;
+            float ridgeTopY = 0.225f;
+            float ridgeHalfW = 0.24f;
+            float ridgeTopHalfW = 0.12f;
+
+            for (int row = -1; row <= 1; row++)
             {
-                for (int iz = 0; iz <= 1; iz++)
+                float rz = cz + row * (d * 0.305f);
+                // Top crest
+                detail.Face(
+                    P(cx - ridgeHalfX, ridgeTopY, rz - ridgeTopHalfW),
+                    P(cx - ridgeHalfX, ridgeTopY, rz + ridgeTopHalfW),
+                    P(cx + ridgeHalfX, ridgeTopY, rz + ridgeTopHalfW),
+                    P(cx + ridgeHalfX, ridgeTopY, rz - ridgeTopHalfW),
+                    soilCrest);
+                // South slope
+                detail.Face(
+                    P(cx - ridgeHalfX, ridgeBaseY, rz - ridgeHalfW),
+                    P(cx - ridgeHalfX, ridgeTopY, rz - ridgeTopHalfW),
+                    P(cx + ridgeHalfX, ridgeTopY, rz - ridgeTopHalfW),
+                    P(cx + ridgeHalfX, ridgeBaseY, rz - ridgeHalfW),
+                    soilSlope);
+                // North slope
+                detail.Face(
+                    P(cx + ridgeHalfX, ridgeBaseY, rz + ridgeHalfW),
+                    P(cx + ridgeHalfX, ridgeTopY, rz + ridgeTopHalfW),
+                    P(cx - ridgeHalfX, ridgeTopY, rz + ridgeTopHalfW),
+                    P(cx - ridgeHalfX, ridgeBaseY, rz + ridgeHalfW),
+                    soilTrough);
+                // End caps
+                detail.Face(
+                    P(cx - ridgeHalfX, ridgeBaseY, rz + ridgeHalfW),
+                    P(cx - ridgeHalfX, ridgeTopY, rz + ridgeTopHalfW),
+                    P(cx - ridgeHalfX, ridgeTopY, rz - ridgeTopHalfW),
+                    P(cx - ridgeHalfX, ridgeBaseY, rz - ridgeHalfW),
+                    soilSlope);
+                detail.Face(
+                    P(cx + ridgeHalfX, ridgeBaseY, rz - ridgeHalfW),
+                    P(cx + ridgeHalfX, ridgeTopY, rz - ridgeTopHalfW),
+                    P(cx + ridgeHalfX, ridgeTopY, rz + ridgeTopHalfW),
+                    P(cx + ridgeHalfX, ridgeBaseY, rz + ridgeHalfW),
+                    soilSlope);
+
+                // Pixel-art crops alternating CropPumpkin and CropCabbage along each furrow
+                for (int col = -1; col <= 1; col++)
                 {
-                    float px = cx + ix * 0.95f;
-                    float pz = cz + (iz == 0 ? -0.45f : 0.45f);
-                    detail.Box(P(px, 0.30f, pz), P(0.42f, 0.26f, 0.42f), C("4ea640"));
-                    detail.Box(P(px, 0.44f, pz), P(0.18f, 0.14f, 0.18f), (ix + iz) % 2 == 0 ? C("ff7838") : C("ffd859"));
+                    int idx = (row + 1) * 3 + (col + 1);
+                    float px = cx + col * (w * 0.30f) + Range(-0.06f, 0.06f);
+                    float pz = rz + Range(-0.04f, 0.04f);
+                    PixelFoliageKind cropKind = (idx % 2 == 0)
+                        ? PixelFoliageKind.CropPumpkin
+                        : PixelFoliageKind.CropCabbage;
+                    PropAnchors.Add(new PixelFoliageAnchor(
+                        cropKind,
+                        P(px, ridgeTopY - 0.02f, pz),
+                        (idx + row + 3) % 3,
+                        Range(0.92f, 1.08f)));
                 }
             }
         }
 
         void FlowerBed(float cx, float cz, float w, float d)
         {
-            wood.Box(P(cx, 0.08f, cz), P(w + 0.2f, 0.16f, d + 0.2f), Shade(0.8f, 0.88f));
-            detail.Box(P(cx, 0.18f, cz), P(w, 0.08f, d), C("4fa842"));
-            Color[] cols = { C("ff6b7a"), C("ffd859"), C("ffffff"), C("ff9ed2") };
+            float hw = w * 0.5f;
+            float hd = d * 0.5f;
+            float railThick = 0.12f;
+            float railH = 0.24f;
+
+            // Wooden-framed planter box (4 border rails + 4 corner posts)
+            wood.Box(P(cx, railH * 0.5f, cz - hd - railThick * 0.5f), P(w + railThick * 2f, railH, railThick), Shade(0.80f, 0.88f));
+            wood.Box(P(cx, railH * 0.5f, cz + hd + railThick * 0.5f), P(w + railThick * 2f, railH, railThick), Shade(0.75f, 0.84f));
+            wood.Box(P(cx - hw - railThick * 0.5f, railH * 0.5f, cz), P(railThick, railH, d), Shade(0.78f, 0.86f));
+            wood.Box(P(cx + hw + railThick * 0.5f, railH * 0.5f, cz), P(railThick, railH, d), Shade(0.78f, 0.86f));
+
+            float pegX = hw + railThick * 0.5f;
+            float pegZ = hd + railThick * 0.5f;
+            wood.Box(P(cx - pegX, 0.145f, cz - pegZ), P(0.16f, 0.29f, 0.16f), Shade(0.72f, 0.80f));
+            wood.Box(P(cx + pegX, 0.145f, cz - pegZ), P(0.16f, 0.29f, 0.16f), Shade(0.72f, 0.80f));
+            wood.Box(P(cx - pegX, 0.145f, cz + pegZ), P(0.16f, 0.29f, 0.16f), Shade(0.72f, 0.80f));
+            wood.Box(P(cx + pegX, 0.145f, cz + pegZ), P(0.16f, 0.29f, 0.16f), Shade(0.72f, 0.80f));
+
+            // Rich dark planter soil bed
+            detail.Box(P(cx, 0.095f, cz), P(w, 0.19f, d), C("4d301e"));
+            detail.Box(P(cx, 0.195f, cz), P(w - 0.14f, 0.03f, d - 0.14f), C("5d3b25"));
+
+            // 4 overflowing pixel-art flower bouquets
             for (int i = 0; i < 4; i++)
             {
-                float fx = Mathf.Lerp(cx - w * 0.35f, cx + w * 0.35f, i / 3f);
-                detail.Box(P(fx, 0.28f, cz), P(0.22f, 0.16f, 0.22f), cols[i]);
+                float fx = Mathf.Lerp(cx - w * 0.34f, cx + w * 0.34f, i / 3f);
+                float fz = cz + ((i % 2 == 0) ? -0.14f : 0.14f) + Range(-0.04f, 0.04f);
+                PropAnchors.Add(new PixelFoliageAnchor(
+                    PixelFoliageKind.FlowerbedBouquet,
+                    P(fx, 0.19f, fz),
+                    i % 3,
+                    Range(0.94f, 1.08f)));
             }
-        }
-
-        void BroadleafTree(Vector3 basePos, float h, bool hasLantern)
-        {
-            // Gnarled warm oak trunk
-            wood.Tube(basePos, basePos + Vector3.up * (h * 0.52f), 0.34f, 0.22f, 7, Shade(0.80f, 0.90f));
-            // Multi-tiered lush pixel canopy (deep shade -> mid emerald -> sunlit golden-lime crown)
-            Vector3 c = basePos + Vector3.up * (h * 0.68f);
-            detail.Box(c + P(0f, -0.15f, 0f), P(2.55f, 1.15f, 2.35f), C("2f6e38"));
-            detail.Box(c + P(-0.35f, 0.35f, 0.15f), P(2.15f, 1.05f, 1.95f), C("4fa642"));
-            detail.Box(c + P(0.40f, 0.25f, -0.20f), P(1.85f, 0.95f, 1.75f), C("68bd46"));
-            detail.Box(c + P(0.05f, 0.85f, 0.05f), P(1.45f, 0.72f, 1.35f), C("a8de54"));
-            if (hasLantern)
-            {
-                wood.Box(c + P(1.1f, -0.55f, -0.6f), P(0.10f, 0.45f, 0.10f), Color.white);
-                detail.Box(c + P(1.1f, -0.82f, -0.6f), P(0.24f, 0.32f, 0.24f), C("ffe885"));
-            }
-        }
-
-        void Toadstool(float cx, float cz)
-        {
-            detail.Box(P(cx, 0.10f, cz), P(0.14f, 0.20f, 0.14f), C("faf0dc"));
-            detail.Box(P(cx, 0.24f, cz), P(0.32f, 0.16f, 0.32f), C("d6453a"));
-            detail.Box(P(cx - 0.08f, 0.33f, cz), P(0.08f, 0.04f, 0.08f), C("ffffff"));
-            detail.Box(P(cx + 0.07f, 0.33f, cz - 0.05f), P(0.08f, 0.04f, 0.08f), C("ffffff"));
         }
 
         void LilyPad(float cx, float cz)
@@ -454,7 +631,19 @@ namespace Aetherlands.Coast.Editor
 
         void Barrel(float cx, float cz, float h)
         {
-            wood.Tube(P(cx, 0f, cz), P(cx, h, cz), 0.36f, 0.34f, 8, Shade(0.85f, 0.95f));
+            const float rBot = 0.36f;
+            const float rTop = 0.34f;
+            wood.Tube(P(cx, 0f, cz), P(cx, h, cz), rBot, rTop, 8, Shade(0.85f, 0.95f));
+
+            // Two crisp dark-iron hoop bands around lower & upper thirds
+            Color ironHoop = C("2d313d");
+            const float bandH = 0.065f;
+            float yLow = h * 0.24f;
+            float yHigh = h * 0.72f;
+            float rLow = Mathf.Lerp(rBot, rTop, 0.28f) + 0.016f;
+            float rHigh = Mathf.Lerp(rBot, rTop, 0.76f) + 0.016f;
+            detail.Tube(P(cx, yLow, cz), P(cx, yLow + bandH, cz), rLow, rLow, 8, ironHoop);
+            detail.Tube(P(cx, yHigh, cz), P(cx, yHigh + bandH, cz), rHigh, rHigh, 8, ironHoop);
         }
 
         void LanternPost(float cx, float cz)

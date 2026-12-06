@@ -34,6 +34,7 @@ namespace Aetherlands.Fishing.Editor
             public readonly Color32 Belly;
             public readonly Color32 Fin;
             public readonly Color32 Accent;
+            public readonly bool NocturnalOnly;
 
             public SpeciesPreset(
                 string fileName,
@@ -50,7 +51,8 @@ namespace Aetherlands.Fishing.Editor
                 Color32 body,
                 Color32 belly,
                 Color32 fin,
-                Color32 accent)
+                Color32 accent,
+                bool nocturnalOnly = false)
             {
                 FileName = fileName;
                 Id = id;
@@ -67,6 +69,7 @@ namespace Aetherlands.Fishing.Editor
                 Belly = belly;
                 Fin = fin;
                 Accent = accent;
+                NocturnalOnly = nocturnalOnly;
             }
         }
 
@@ -106,7 +109,28 @@ namespace Aetherlands.Fishing.Editor
                 "AetherTuna.asset", "aether_tuna", "Aether Tuna", FishRarity.Epic, 0.55f,
                 80f, 1.45f, FishBehaviorPattern.Dart, 64f, 118f, FishSilhouetteStyle.Tuna,
                 new Color32(42, 98, 128, 255), new Color32(180, 224, 218, 255),
-                new Color32(240, 187, 102, 255), new Color32(131, 199, 170, 255))
+                new Color32(240, 187, 102, 255), new Color32(131, 199, 170, 255)),
+
+            new SpeciesPreset(
+                "MoonlightSquid.asset", "moonlight_squid", "Moonlight Squid", FishRarity.Rare, 1.45f,
+                62f, 1.22f, FishBehaviorPattern.Floater, 28f, 54f, FishSilhouetteStyle.Slender,
+                new Color32(132, 118, 188, 255), new Color32(224, 232, 255, 255),
+                new Color32(82, 70, 134, 255), new Color32(168, 240, 255, 255),
+                nocturnalOnly: true),
+
+            new SpeciesPreset(
+                "AbyssalAngler.asset", "abyssal_angler", "Abyssal Angler", FishRarity.Rare, 1.15f,
+                70f, 1.30f, FishBehaviorPattern.Sinker, 36f, 66f, FishSilhouetteStyle.Snapper,
+                new Color32(46, 52, 86, 255), new Color32(92, 108, 144, 255),
+                new Color32(34, 38, 66, 255), new Color32(120, 248, 255, 255),
+                nocturnalOnly: true),
+
+            new SpeciesPreset(
+                "StarlightKoi.asset", "starlight_koi", "Starlight Koi", FishRarity.Epic, 0.70f,
+                78f, 1.40f, FishBehaviorPattern.Dart, 48f, 92f, FishSilhouetteStyle.Tuna,
+                new Color32(62, 78, 148, 255), new Color32(236, 242, 255, 255),
+                new Color32(162, 186, 248, 255), new Color32(255, 232, 132, 255),
+                nocturnalOnly: true)
         };
 
         [MenuItem("Tools/Aetherlands/Bake Fishing Assets")]
@@ -202,6 +226,7 @@ namespace Aetherlands.Fishing.Editor
             changed |= Set(ref asset.bellyColor, (Color)p.Belly);
             changed |= Set(ref asset.finColor, (Color)p.Fin);
             changed |= Set(ref asset.accentColor, (Color)p.Accent);
+            changed |= Set(ref asset.nocturnalOnly, p.NocturnalOnly);
             return changed;
         }
 

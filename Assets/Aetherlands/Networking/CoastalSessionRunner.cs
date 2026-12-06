@@ -51,9 +51,17 @@ namespace Aetherlands.Networking
         /// </summary>
         public static Func<Vector3?> CustomSpawnOriginResolver;
 
+        /// <summary>
+        /// Explicit per-runner arrival spawn position set by SceneTransitionManager before joining a zone room.
+        /// Takes precedence over CustomSpawnOriginResolver and sessionConfig defaults so the first player into
+        /// a new zone always spawns at the arrival portal.
+        /// </summary>
+        public Vector3? PendingArrivalSpawnPosition { get; set; }
+
         public CoastalSessionConfig SessionConfig => sessionConfig;
         public CoastalSessionState State { get; private set; } = CoastalSessionState.LocalSolo;
         public string ActiveRoomName { get; private set; } = CoastalSessionConfig.DefaultRoom;
+        public string PreferredRegion { get; set; } = "asia";
         public string LastStatusMessage { get; private set; } = "Local solo play active.";
         public NetworkRunner Runner => _runner;
         public NetworkedTraveler LocalTraveler => _localTraveler;
@@ -248,7 +256,7 @@ namespace Aetherlands.Networking
             await LeaveSessionAndReturnToLocalAsync();
         }
 
-        public async Task<bool> StartSharedSessionAsync(string roomName = null)
+        public async Task<bool> StartSharedSessionAsync(string roomName = null, string region = null)
         {
             if (!CoastalSessionTransitionPolicy.CanStartJoin(State))
             {
@@ -302,7 +310,14 @@ namespace Aetherlands.Networking
             NetworkSceneManagerDefault sceneManager = runnerGo.AddComponent<NetworkSceneManagerDefault>();
             var cloud = new FusionAppSettings();
             globalSettings.AppSettings.CopyTo(cloud);
-            cloud.FixedRegion = "asia";
+            string resolvedRegion = !string.IsNullOrWhiteSpace(region)
+                ? region.Trim().ToLowerInvariant()
+                : (!string.IsNullOrWhiteSpace(PreferredRegion)
+                    ? PreferredRegion.Trim().ToLowerInvariant()
+                    : "asia");
+            cloud.FixedRegion = string.Equals(resolvedRegion, "auto", StringComparison.OrdinalIgnoreCase)
+                ? string.Empty
+                : resolvedRegion;
             cloud.AppVersion = "coastal-exchange-1";
 
             CoastalZoneRoomPolicy.TryParseRoomName(ActiveRoomName, out string parsedChannel, out string parsedZoneId);
@@ -565,7 +580,9 @@ namespace Aetherlands.Networking
         public void OnInput(NetworkRunner runner, NetworkInput input) { }
         public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input) { }
         public void OnConnectRequest(NetworkRunner runner, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token) { }
+#pragma warning disable CS0618
         public void OnUserSimulationMessage(NetworkRunner runner, SimulationMessagePtr message) { }
+#pragma warning restore CS0618
         public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data) { }
         public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress) { }
         public void OnSessionListUpdated(NetworkRunner runner, List<SessionInfo> sessionList) { }
@@ -602,11 +619,20 @@ namespace Aetherlands.Networking
             }
 
             int peerSlot = Mathf.Max(0, PeerCount - 1);
-            Vector3? customOrigin = CustomSpawnOriginResolver?.Invoke();
-            Vector3 spawnPos;
-            if (customOrigin.HasValue)
+            Vector3? resolvedOrigin = PendingArrivalSpawnPosition;
+            if (!resolvedOrigin.HasValue)
             {
-                spawnPos = customOrigin.Value + CoastalZoneRoomPolicy.GetPortalSpawnOffset(peerSlot);
+                resolvedOrigin = CustomSpawnOriginResolver?.Invoke();
+            }
+            if (!resolvedOrigin.HasValue && localSoloTraveler != null)
+            {
+                resolvedOrigin = localSoloTraveler.transform.position;
+            }
+
+            Vector3 spawnPos;
+            if (resolvedOrigin.HasValue)
+            {
+                spawnPos = resolvedOrigin.Value + CoastalZoneRoomPolicy.GetPortalSpawnOffset(peerSlot);
             }
             else
             {
@@ -632,6 +658,7 @@ namespace Aetherlands.Networking
             _localTraveler = spawned.GetComponent<NetworkedTraveler>();
             if (_localTraveler != null)
             {
+                _localTraveler.ForceSnapLocalPosition(spawnPos);
                 _localTraveler.SetDisplayName(CoastalPlayerProfile.LocalDisplayName);
                 DisableLocalSoloAvatar();
                 if (sceneCamera != null)

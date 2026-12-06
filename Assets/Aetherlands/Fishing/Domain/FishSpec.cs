@@ -13,6 +13,7 @@ namespace Aetherlands.Fishing
         public readonly float MaxSizeCm;
         public readonly FishRarity Rarity;
         public readonly float SpawnWeight;
+        public readonly bool NocturnalOnly;
 
         public FishSpec(
             string id,
@@ -23,7 +24,8 @@ namespace Aetherlands.Fishing
             float minSizeCm,
             float maxSizeCm,
             FishRarity rarity,
-            float spawnWeight)
+            float spawnWeight,
+            bool nocturnalOnly = false)
         {
             Id = string.IsNullOrEmpty(id) ? "coastal_fish" : id;
             DisplayName = string.IsNullOrEmpty(displayName) ? Id : displayName;
@@ -34,6 +36,7 @@ namespace Aetherlands.Fishing
             MaxSizeCm = Math.Max(MinSizeCm, maxSizeCm);
             Rarity = rarity;
             SpawnWeight = Math.Max(0.01f, spawnWeight);
+            NocturnalOnly = nocturnalOnly;
         }
     }
 
@@ -101,5 +104,17 @@ namespace Aetherlands.Fishing
 
         // Pass a named argument so C# invokes the parameterized constructor instead of zero-initializing the struct.
         public static FishingRules Default => new FishingRules(chargeRate: 1.15f);
+
+        /// <summary>
+        /// Optional external predicate returning true during night hours.
+        /// When null, defaults to daytime (false) so Aetherlands.Fishing stays acyclic and tests stay deterministic.
+        /// </summary>
+        public static Func<bool> IsNightProvider;
+
+        /// <summary>
+        /// Optional external predicate returning true during rainy weather.
+        /// When null, defaults to clear weather (false).
+        /// </summary>
+        public static Func<bool> IsRainyProvider;
     }
 }

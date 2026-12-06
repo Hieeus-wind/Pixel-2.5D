@@ -28,6 +28,9 @@ namespace Aetherlands.Fishing
         [Min(1f)] public float minSizeCm = 12f;
         [Min(1f)] public float maxSizeCm = 24f;
 
+        [Header("Ecology")]
+        public bool nocturnalOnly;
+
         [Header("Procedural Pixel Art Palette")]
         public FishSilhouetteStyle silhouette = FishSilhouetteStyle.Slender;
         public Color bodyColor = new Color32(74, 134, 152, 255);
@@ -46,7 +49,8 @@ namespace Aetherlands.Fishing
                 minSizeCm,
                 maxSizeCm,
                 rarity,
-                spawnWeight);
+                spawnWeight,
+                nocturnalOnly);
         }
 
         public static FishSpeciesDefinition CreateRuntime(
@@ -63,7 +67,8 @@ namespace Aetherlands.Fishing
             Color bodyColor,
             Color bellyColor,
             Color finColor,
-            Color accentColor)
+            Color accentColor,
+            bool nocturnalOnly = false)
         {
             var asset = CreateInstance<FishSpeciesDefinition>();
             asset.name = displayName;
@@ -81,6 +86,7 @@ namespace Aetherlands.Fishing
             asset.bellyColor = bellyColor;
             asset.finColor = finColor;
             asset.accentColor = accentColor;
+            asset.nocturnalOnly = nocturnalOnly;
             return asset;
         }
     }

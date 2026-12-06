@@ -16,6 +16,13 @@ namespace Aetherlands.AppFlow
     {
         public static event Action<string> OnResourcePromptChanged;
 
+        /// <summary>
+        /// Fired when the local player completes an authoritative harvest on a forest node
+        /// (immediately in solo/Master, or when Master confirms the charge drop on non-Master peers).
+        /// Parameters: (node, worldKey, remainingCharges).
+        /// </summary>
+        public static event Action<ForestResourceNode, string, int> OnNodeHarvestedLocally;
+
         private static ForestResourceNode CurrentPromptOwner;
         private static string CurrentPrompt = string.Empty;
         private static readonly byte[] SharedSnapshotBuffer = new byte[WorldNodeStateRegistry.MaxNetworkSlots];
@@ -39,6 +46,8 @@ namespace Aetherlands.AppFlow
         private CoastalWorldRecord _boundWorldRecord;
         private int _lastPromptCharges = -1;
         private string _cachedPromptText = string.Empty;
+        private bool _pendingNetworkHarvestConfirm;
+        private int _pendingNetworkHarvestBeforeCharges;
 
         public int RemainingCharges => WorldNodeStateRegistry.GetRemainingCharges(worldKey, maxCharges);
         public bool IsDepleted => RemainingCharges <= 0;
@@ -105,7 +114,7 @@ namespace Aetherlands.AppFlow
                 }
 
                 Keyboard kb = Keyboard.current;
-                if (kb != null && kb.eKey.wasPressedThisFrame && remaining > 0)
+                if (kb != null && !TravelerKeyboard.EditingChat && kb.eKey.wasPressedThisFrame && remaining > 0)
                 {
                     TryHarvest();
                 }
@@ -117,9 +126,10 @@ namespace Aetherlands.AppFlow
         }
 
         /// <summary>
-        /// Attempts to harvest one charge from this node. Updates WorldNodeStateRegistry,
-        /// submits an authoritative harvest to CoastalWorldRecord when in Shared Mode,
-        /// grants small harvesting XP, and refreshes intact/depleted visuals immediately.
+        /// Attempts to harvest one charge from this node. In solo or as Master Client,
+        /// updates authoritative charges and grants XP + OnNodeHarvestedLocally immediately.
+        /// On non-Master peers, submits a sequenced request via CoastalWorldRecord and grants
+        /// XP + OnNodeHarvestedLocally once Master confirms the charge drop.
         /// </summary>
         public bool TryHarvest()
         {
@@ -130,9 +140,32 @@ namespace Aetherlands.AppFlow
             }
 
             CoastalWorldRecord record = CoastalWorldRecord.Active;
-            if (record != null && record.Object != null && record.Object.IsValid)
+            bool inSharedRoom = record != null && record.Object != null && record.Object.IsValid;
+            if (inSharedRoom)
             {
-                record.TryHarvestForestNode(slotIndex, maxCharges, out _);
+                if (!record.Object.HasStateAuthority)
+                {
+                    int beforeCharges = RemainingCharges;
+                    if (!record.TryHarvestForestNode(slotIndex, maxCharges, out _))
+                    {
+                        RefreshVisuals();
+                        return false;
+                    }
+
+                    _pendingNetworkHarvestConfirm = true;
+                    _pendingNetworkHarvestBeforeCharges = beforeCharges;
+                    return true;
+                }
+
+                if (!record.TryHarvestForestNode(slotIndex, maxCharges, out int netRemaining))
+                {
+                    RefreshVisuals();
+                    return false;
+                }
+
+                WorldNodeStateRegistry.SetRemainingCharges(worldKey, netRemaining);
+                GrantLocalHarvestRewards(netRemaining);
+                return true;
             }
 
             if (!WorldNodeStateRegistry.TryHarvest(worldKey, maxCharges, out int remaining))
@@ -141,6 +174,12 @@ namespace Aetherlands.AppFlow
                 return false;
             }
 
+            GrantLocalHarvestRewards(remaining);
+            return true;
+        }
+
+        private void GrantLocalHarvestRewards(int remaining)
+        {
             if (_cachedVitals == null)
             {
                 _cachedVitals = FindFirstObjectByType<PlayerVitals>();
@@ -163,7 +202,7 @@ namespace Aetherlands.AppFlow
                 SetPrompt(this, _cachedPromptText);
             }
 
-            return true;
+            OnNodeHarvestedLocally?.Invoke(this, worldKey, remaining);
         }
 
         public void RefreshVisuals()
@@ -216,6 +255,20 @@ namespace Aetherlands.AppFlow
             record.CopyForestNodeSnapshot(SharedSnapshotBuffer);
             WorldNodeStateRegistry.ApplyNetworkSnapshot(SharedSnapshotBuffer);
             RefreshVisuals();
+
+            if (_pendingNetworkHarvestConfirm)
+            {
+                int currentRemaining = RemainingCharges;
+                if (currentRemaining < _pendingNetworkHarvestBeforeCharges)
+                {
+                    _pendingNetworkHarvestConfirm = false;
+                    GrantLocalHarvestRewards(currentRemaining);
+                }
+                else if (currentRemaining <= 0)
+                {
+                    _pendingNetworkHarvestConfirm = false;
+                }
+            }
         }
 
         private void SyncFromActiveWorldRecord()
@@ -240,6 +293,11 @@ namespace Aetherlands.AppFlow
 
         private Transform FindLocalPlayerTransform()
         {
+            if (_cachedRunner == null)
+            {
+                _cachedRunner = FindFirstObjectByType<CoastalSessionRunner>();
+            }
+
             if (_cachedRunner != null && _cachedRunner.IsInSharedRoom && _cachedRunner.LocalTraveler != null)
             {
                 return _cachedRunner.LocalTraveler.transform;

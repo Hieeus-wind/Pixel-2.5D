@@ -105,7 +105,72 @@ namespace Aetherlands.Economy
             new Entry("ManaElixir.asset", new ItemSpec(
                 ItemIds.ManaElixir, "Mana Elixir", ItemCategory.Consumable,
                 maxStack: 20, buyPrice: 25, sellPrice: 12, tradeable: true,
-                description: "Azure crystal tonic that restores +40 Mana."))
+                description: "Azure crystal tonic that restores +40 Mana.")),
+
+            new Entry("AncientOakWood.asset", new ItemSpec(
+                ItemIds.AncientOakWood, "Ancient Oak Wood", ItemCategory.Material,
+                maxStack: 99, buyPrice: 0, sellPrice: 14, tradeable: true,
+                description: "Dense highland timber harvested from Whispering Forest oaks.")),
+
+            new Entry("ForestHerb.asset", new ItemSpec(
+                ItemIds.ForestHerb, "Forest Herb", ItemCategory.Material,
+                maxStack: 99, buyPrice: 0, sellPrice: 10, tradeable: true,
+                description: "Fragrant emerald leaf used to brew restorative coastal tonics.")),
+
+            new Entry("BlueCrystal.asset", new ItemSpec(
+                ItemIds.BlueCrystal, "Blue Crystal", ItemCategory.Material,
+                maxStack: 99, buyPrice: 0, sellPrice: 28, tradeable: true,
+                description: "Resonant azure shard mined from ancient forest ruins.")),
+
+            new Entry("CrystalBlade.asset", new ItemSpec(
+                ItemIds.CrystalBlade, "Crystal Blade", ItemCategory.Equipment,
+                maxStack: 1, buyPrice: 0, sellPrice: 95, tradeable: true,
+                description: "Aether-forged crystal sword granting +12 ATK.")),
+
+            new Entry("OakBuckler.asset", new ItemSpec(
+                ItemIds.OakBuckler, "Oak Buckler", ItemCategory.Equipment,
+                maxStack: 1, buyPrice: 0, sellPrice: 45, tradeable: true,
+                description: "Iron-rimmed ancient oak shield granting +8 DEF.")),
+
+            new Entry("ReefMail.asset", new ItemSpec(
+                ItemIds.ReefMail, "Reef Mail", ItemCategory.Equipment,
+                maxStack: 1, buyPrice: 0, sellPrice: 120, tradeable: true,
+                description: "Shell-plated coastal hauberk granting +14 DEF and +30 Max HP.")),
+
+            new Entry("TidecallerRing.asset", new ItemSpec(
+                ItemIds.TidecallerRing, "Tidecaller Ring", ItemCategory.Equipment,
+                maxStack: 1, buyPrice: 0, sellPrice: 110, tradeable: true,
+                description: "Pearl-set silver signet granting +6 ATK and +20 Max Mana.")),
+
+            new Entry("HerbalTonic.asset", new ItemSpec(
+                ItemIds.HerbalTonic, "Herbal Tonic", ItemCategory.Consumable,
+                maxStack: 20, buyPrice: 0, sellPrice: 24, tradeable: true,
+                description: "Concentrated forest-herb brew restoring +35 HP and +25 Mana.")),
+
+            new Entry("AetherLantern.asset", new ItemSpec(
+                ItemIds.AetherLantern, "Aether Lantern", ItemCategory.Tool,
+                maxStack: 1, buyPrice: 0, sellPrice: 65, tradeable: true,
+                description: "Handheld brass-and-crystal aether lantern that illuminates the coast and forest at night.")),
+
+            new Entry("Moonshard.asset", new ItemSpec(
+                ItemIds.Moonshard, "Moonshard", ItemCategory.Material,
+                maxStack: 99, buyPrice: 0, sellPrice: 35, tradeable: true,
+                description: "Luminous violet-silver crystal shard dropped by nocturnal forest creatures.")),
+
+            new Entry("MoonlightSquid.asset", new ItemSpec(
+                ItemIds.MoonlightSquid, "Moonlight Squid", ItemCategory.Fish,
+                maxStack: 99, buyPrice: 0, sellPrice: 65, tradeable: true,
+                description: "Rare translucent nocturnal squid shimmering with silver moonbeams.")),
+
+            new Entry("AbyssalAngler.asset", new ItemSpec(
+                ItemIds.AbyssalAngler, "Abyssal Angler", ItemCategory.Fish,
+                maxStack: 99, buyPrice: 0, sellPrice: 85, tradeable: true,
+                description: "Rare deep-sea nocturnal hunter with a glowing cyan-amber lure.")),
+
+            new Entry("StarlightKoi.asset", new ItemSpec(
+                ItemIds.StarlightKoi, "Starlight Koi", ItemCategory.Fish,
+                maxStack: 99, buyPrice: 0, sellPrice: 110, tradeable: true,
+                description: "Epic celestial nocturnal koi speckled with radiant starlight scales."))
         };
 
         public static bool TryGetDefaultSpec(string itemId, out ItemSpec spec)

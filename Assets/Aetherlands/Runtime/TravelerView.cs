@@ -10,6 +10,16 @@ namespace Aetherlands.Coast
         public const float CameraYawDegrees = -9f;
         public static readonly float UprightPitchScaleCompensation = 1f / Mathf.Cos(CameraPitchDegrees * Mathf.Deg2Rad);
 
+        public const float CollapseDurationSeconds = 0.35f;
+        public const float ReviveDurationSeconds = 0.65f;
+        private const float CollapseRollDegrees = 85f;
+        private const float ResetBlendDurationSeconds = 0.20f;
+        private const string HeldItemChildName = "HeldItem";
+
+        private static readonly Color DownedTintLow = new Color(0.52f, 0.56f, 0.65f, 1f);
+        private static readonly Color DownedTintHigh = new Color(0.66f, 0.70f, 0.78f, 1f);
+        private static readonly Color ReviveFlashTint = new Color(1.25f, 1.16f, 0.82f, 1f);
+
         static Material sharedTravelerMaterial;
         static int sharedMaterialRefCount;
 
@@ -21,10 +31,26 @@ namespace Aetherlands.Coast
         bool isMoving;
         bool hasSharedMaterialRef;
 
+        // Zero-GC procedural Death/Downed & Revive animation state
+        float collapseTimer;
+        float downedPulseTime;
+        float collapseRollSign = -1f;
+        float currentRollDegrees;
+        bool isResettingFromDowned;
+        float resetTimer;
+        float resetStartRoll;
+        bool isReviving;
+        float reviveTimer;
+        float reviveStartRoll;
+        bool visualAnimActive;
+        Transform cachedHeldItemChild;
+        bool hidHeldItemForDowned;
+
         /// <summary>0 = South, 1 = North, 2 = East, 3 = West.</summary>
         public int CurrentFacing => direction;
         public bool IsMoving => isMoving;
         public float CurrentStride => stride;
+        public bool IsDownedVisual { get; private set; }
 
         /// <summary>
         /// Converts a world-space XZ direction into the 4-way facing index
@@ -87,12 +113,299 @@ namespace Aetherlands.Coast
         void OnEnable()
         {
             ApplyTravelerMaterial();
-            ApplyDepthBillboardAlignment();
+            if (!visualAnimActive)
+            {
+                ApplyDepthBillboardAlignment();
+            }
         }
 
         void OnDestroy()
         {
+            RestoreHeldItemVisibility();
             ReleaseTravelerMaterial();
+        }
+
+        /// <summary>
+        /// Enters or exits the procedural Downed/Death visual state (works with both default
+        /// and custom Stardew CharacterAppearanceData sprites, zero per-frame allocations).
+        /// </summary>
+        public void SetDownedState(bool downed)
+        {
+            if (downed)
+            {
+                if (IsDownedVisual)
+                {
+                    return;
+                }
+
+                IsDownedVisual = true;
+                isReviving = false;
+                isResettingFromDowned = false;
+                collapseTimer = 0f;
+                downedPulseTime = 0f;
+                collapseRollSign = direction == 3 ? 1f : -1f;
+                visualAnimActive = true;
+                isMoving = false;
+                stride = 0f;
+
+                if (portrait != null && frames != null && frames.Length > 0)
+                {
+                    int clampedDir = direction >= 0 && direction <= 3 ? direction : 0;
+                    int idleIndex = clampedDir * 3;
+                    if (idleIndex >= 0 && idleIndex < frames.Length)
+                    {
+                        portrait.sprite = frames[idleIndex];
+                    }
+                }
+
+                HideHeldItemForDowned();
+                ApplyDownedVisual(0f);
+                return;
+            }
+
+            if (!IsDownedVisual && !isResettingFromDowned && !isReviving)
+            {
+                RestoreHeldItemVisibility();
+                return;
+            }
+
+            IsDownedVisual = false;
+            RestoreHeldItemVisibility();
+
+            if (!isReviving)
+            {
+                if (Mathf.Abs(currentRollDegrees) > 0.5f)
+                {
+                    isResettingFromDowned = true;
+                    resetTimer = 0f;
+                    resetStartRoll = currentRollDegrees;
+                    visualAnimActive = true;
+                }
+                else
+                {
+                    ClearVisualAnimToUpright();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Plays a celebratory 0.65s stand-up, upward hop/squash-stretch bounce, and golden-white
+        /// flash tint easing cleanly back to the upright 2.5D billboard alignment.
+        /// </summary>
+        public void PlayReviveAnimation()
+        {
+            if (isReviving && reviveTimer < 0.10f)
+            {
+                return;
+            }
+
+            bool wasDowned = IsDownedVisual || isResettingFromDowned || Mathf.Abs(currentRollDegrees) > 1f;
+            IsDownedVisual = false;
+            isResettingFromDowned = false;
+            RestoreHeldItemVisibility();
+
+            isReviving = true;
+            reviveTimer = 0f;
+            reviveStartRoll = wasDowned
+                ? (Mathf.Abs(currentRollDegrees) > 1f ? currentRollDegrees : collapseRollSign * CollapseRollDegrees)
+                : 0f;
+            visualAnimActive = true;
+            ApplyReviveVisual(0f);
+        }
+
+        void LateUpdate()
+        {
+            if (!visualAnimActive || portrait == null)
+            {
+                return;
+            }
+
+            float dt = Time.deltaTime;
+            if (dt <= 0f)
+            {
+                return;
+            }
+
+            if (IsDownedVisual)
+            {
+                collapseTimer = Mathf.Min(CollapseDurationSeconds, collapseTimer + dt);
+                downedPulseTime += dt;
+                ApplyDownedVisual(collapseTimer);
+                return;
+            }
+
+            if (isReviving)
+            {
+                reviveTimer += dt;
+                if (reviveTimer >= ReviveDurationSeconds)
+                {
+                    ClearVisualAnimToUpright();
+                    return;
+                }
+
+                ApplyReviveVisual(reviveTimer);
+                return;
+            }
+
+            if (isResettingFromDowned)
+            {
+                resetTimer += dt;
+                float u = Mathf.Clamp01(resetTimer / ResetBlendDurationSeconds);
+                if (u >= 1f)
+                {
+                    ClearVisualAnimToUpright();
+                    return;
+                }
+
+                float ease = 1f - (1f - u) * (1f - u);
+                float roll = Mathf.Lerp(resetStartRoll, 0f, ease);
+                currentRollDegrees = roll;
+
+                Transform spriteTransform = portrait.transform;
+                float rollRatio = Mathf.Abs(roll) / CollapseRollDegrees;
+                spriteTransform.localPosition = new Vector3(-collapseRollSign * 0.16f * rollRatio, 0.05f * rollRatio, 0f);
+                spriteTransform.localRotation = Quaternion.Euler(0f, CameraYawDegrees, roll);
+                spriteTransform.localScale = new Vector3(1f, UprightPitchScaleCompensation, 1f);
+                portrait.color = Color.Lerp(DownedTintHigh, Color.white, ease);
+                return;
+            }
+
+            ClearVisualAnimToUpright();
+        }
+
+        void ApplyDownedVisual(float elapsed)
+        {
+            if (portrait == null)
+            {
+                return;
+            }
+
+            float u = Mathf.Clamp01(elapsed / CollapseDurationSeconds);
+            float fallEase = u < 0.72f
+                ? (u / 0.72f) * (u / 0.72f)
+                : 1f;
+
+            float roll = collapseRollSign * CollapseRollDegrees * fallEase;
+            currentRollDegrees = roll;
+
+            float impactWave = 0f;
+            if (u >= 0.72f)
+            {
+                float impactT = (u - 0.72f) / 0.28f;
+                impactWave = Mathf.Sin(impactT * Mathf.PI);
+            }
+
+            float scaleX = 1f + 0.13f * impactWave;
+            float scaleY = UprightPitchScaleCompensation * (1f - 0.06f * fallEase - 0.12f * impactWave);
+
+            float offsetX = -collapseRollSign * 0.16f * fallEase;
+            float offsetY = 0.05f * fallEase - 0.035f * impactWave;
+
+            Transform spriteTransform = portrait.transform;
+            spriteTransform.localPosition = new Vector3(offsetX, offsetY, 0f);
+            spriteTransform.localRotation = Quaternion.Euler(0f, CameraYawDegrees, roll);
+            spriteTransform.localScale = new Vector3(scaleX, scaleY, 1f);
+
+            float pulse = 0.5f + 0.5f * Mathf.Sin(downedPulseTime * 2.4f);
+            Color targetDownedTint = Color.Lerp(DownedTintLow, DownedTintHigh, pulse);
+            portrait.color = u < 1f ? Color.Lerp(Color.white, targetDownedTint, u) : targetDownedTint;
+        }
+
+        void ApplyReviveVisual(float elapsed)
+        {
+            if (portrait == null)
+            {
+                return;
+            }
+
+            float u = Mathf.Clamp01(elapsed / ReviveDurationSeconds);
+
+            // Smoothly rotate upright over the first 62% of the animation
+            float standT = Mathf.Clamp01(u / 0.62f);
+            float standEase = 1f - (1f - standT) * (1f - standT) * (1f - standT);
+            float roll = Mathf.Lerp(reviveStartRoll, 0f, standEase);
+            currentRollDegrees = roll;
+
+            // Energetic upward hop + squash-and-stretch bounce
+            float hopY = Mathf.Sin(u * Mathf.PI) * 0.34f;
+            float squashX;
+            float squashY;
+            if (u < 0.22f)
+            {
+                float k = Mathf.Sin((u / 0.22f) * Mathf.PI);
+                squashX = 1f + 0.12f * k;
+                squashY = 1f - 0.12f * k;
+            }
+            else if (u < 0.72f)
+            {
+                float k = Mathf.Sin(((u - 0.22f) / 0.50f) * Mathf.PI);
+                squashX = 1f - 0.10f * k;
+                squashY = 1f + 0.14f * k;
+            }
+            else
+            {
+                float k = Mathf.Sin(((u - 0.72f) / 0.28f) * Mathf.PI);
+                squashX = 1f + 0.08f * k;
+                squashY = 1f - 0.08f * k;
+            }
+
+            float rollRatio = Mathf.Abs(roll) / CollapseRollDegrees;
+            float offsetX = -collapseRollSign * 0.16f * rollRatio;
+
+            Transform spriteTransform = portrait.transform;
+            spriteTransform.localPosition = new Vector3(offsetX, hopY + 0.05f * rollRatio, 0f);
+            spriteTransform.localRotation = Quaternion.Euler(0f, CameraYawDegrees, roll);
+            spriteTransform.localScale = new Vector3(squashX, UprightPitchScaleCompensation * squashY, 1f);
+
+            // Bright golden-white flash easing smoothly back to crisp white (alpha stays 1.0 for cutout shader)
+            float flashFade = 1f - (1f - u) * (1f - u);
+            portrait.color = Color.Lerp(ReviveFlashTint, Color.white, flashFade);
+        }
+
+        void ClearVisualAnimToUpright()
+        {
+            isReviving = false;
+            isResettingFromDowned = false;
+            visualAnimActive = false;
+            currentRollDegrees = 0f;
+            ApplyDepthBillboardAlignment();
+            if (portrait != null)
+            {
+                portrait.color = Color.white;
+            }
+        }
+
+        void HideHeldItemForDowned()
+        {
+            if (cachedHeldItemChild == null)
+            {
+                cachedHeldItemChild = transform.Find(HeldItemChildName);
+            }
+
+            if (cachedHeldItemChild != null && cachedHeldItemChild.gameObject.activeSelf)
+            {
+                cachedHeldItemChild.gameObject.SetActive(false);
+                hidHeldItemForDowned = true;
+            }
+        }
+
+        void RestoreHeldItemVisibility()
+        {
+            if (!hidHeldItemForDowned)
+            {
+                return;
+            }
+
+            hidHeldItemForDowned = false;
+            if (cachedHeldItemChild == null)
+            {
+                cachedHeldItemChild = transform.Find(HeldItemChildName);
+            }
+
+            if (cachedHeldItemChild != null)
+            {
+                cachedHeldItemChild.gameObject.SetActive(true);
+            }
         }
 
         /// <summary>
@@ -209,6 +522,18 @@ namespace Aetherlands.Coast
         {
             if (portrait == null || frames == null || frames.Length == 0)
             {
+                return;
+            }
+
+            if (IsDownedVisual)
+            {
+                isMoving = false;
+                stride = 0f;
+                int idleIndex = direction * 3;
+                if (idleIndex >= 0 && idleIndex < frames.Length)
+                {
+                    portrait.sprite = frames[idleIndex];
+                }
                 return;
             }
 

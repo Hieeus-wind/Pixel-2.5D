@@ -68,12 +68,11 @@ namespace Aetherlands.Coast.Editor
             var camera=new GameObject("Coastal camera").AddComponent<Camera>();camera.tag="MainCamera";camera.orthographic=true;camera.orthographicSize=recipe.cameraSize;camera.nearClipPlane=.2f;camera.farClipPlane=90;
             var follow=camera.gameObject.AddComponent<CoastalCamera>();follow.target=avatar.transform;follow.offset=angle*(Vector3.back*21)+Vector3.forward*3.5f;
             camera.transform.SetPositionAndRotation(avatar.transform.position+follow.offset,angle);
-            camera.GetUniversalAdditionalCameraData().requiresDepthTexture=true;camera.gameObject.AddComponent<AudioListener>();
+            camera.GetUniversalAdditionalCameraData().requiresDepthTexture=true;
+            if(camera.gameObject.GetComponent<AudioListener>()==null)camera.gameObject.AddComponent<AudioListener>();
             var sessionObj=new GameObject("MultiplayerSession");
             var runner=sessionObj.AddComponent<CoastalSessionRunner>();
             runner.ConfigureSceneReferences(sessionConfig,travelerNetPrefab,worldRecordNetPrefab,avatar,follow);
-            var hud=sessionObj.AddComponent<MultiplayerHud>();
-            hud.SetSessionRunner(runner);
             var inventory=sessionObj.AddComponent<PlayerInventory>();
             inventory.SetCatalog(itemCatalog);
             var vitals=sessionObj.AddComponent<PlayerVitals>();
@@ -83,7 +82,6 @@ namespace Aetherlands.Coast.Editor
             var economyBridge=sessionObj.AddComponent<CoastalEconomyFishingBridge>();
             economyBridge.Configure(inventory,runner,vitals,fishing);
             EditorUtility.SetDirty(runner);
-            EditorUtility.SetDirty(hud);
             EditorUtility.SetDirty(inventory);
             EditorUtility.SetDirty(vitals);
             EditorUtility.SetDirty(gameHud);
