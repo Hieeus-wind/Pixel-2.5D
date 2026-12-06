@@ -4,6 +4,26 @@
 
 Every visual asset, 2.5D character sprite, enemy animation frame, VFX strip, UI frame, world surface tile, and retro PCM audio clip is **100% deterministically generated from code** — zero third-party art packs, zero fragile external asset dependencies.
 
+![Coastal Village HD-2D Overview](media/screenshots/11_Village_Upgraded_Overview.png)
+
+---
+
+## Visual Showcase & Trailer (Real Unity Game View)
+
+> **Gameplay Trailer Video (32s, 720p H.264):** [Watch / Download `media/Aetherlands_Trailer.mp4`](media/Aetherlands_Trailer.mp4)
+
+| Coastal Crossing (Sunset) | Coastal Village (Garden & Plaza) |
+| :---: | :---: |
+| ![Coastal Crossing Sunset](media/screenshots/10_Crossing_Sunset_1815.png) | ![Coastal Village Garden](media/screenshots/11_Village_Garden_CloseUp.png) |
+
+| Whispering Forest (Live Combat & VFX) | Sunken Reef Boss Arena (Moonlit Boss Fight) |
+| :---: | :---: |
+| ![Whispering Forest Combat](media/screenshots/12_Forest_Combat_Action.png) | ![Sunken Reef Boss Fight](media/screenshots/13_Reef_Boss_Combat.png) |
+
+| Village Noticeboard Bounties (`[J]`) | Co-op Room Chat & Bilateral Trade (`[T]`) |
+| :---: | :---: |
+| ![Village Noticeboard Quests](media/screenshots/11_Village_Quests_HUD.png) | ![Village Co-op Chat](media/screenshots/11_Village_Chat_HUD.png) |
+
 ---
 
 ## Core Features
