@@ -1,0 +1,15 @@
+PIXEL-2.5D PROJECT
+
+Engine: Unity 6
+Game Type: 2.5D Multiplayer
+Networking: Photon Fusion
+
+Project Features:
+- Multiplayer Lobby
+- Character Exploration
+- Combat System
+- Boss Arena
+- Environment Design
+
+Development Status:
+Gameplay scenes created and tested.
