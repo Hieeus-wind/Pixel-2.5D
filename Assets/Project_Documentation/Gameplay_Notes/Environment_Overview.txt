@@ -1,0 +1,26 @@
+PIXEL-2.5D – ENVIRONMENT DESIGN OVERVIEW
+
+1. Environment Design
+The game features multiple 3D environments designed to create different exploration and gameplay experiences.
+
+2. Main Environment Scenes
+- 03_ServerLobby: Multiplayer lobby environment.
+- 10_Coastal: Coastal environment.
+- 11_Coastal: Additional coastal environment.
+- 12_WhisperingForest: Forest environment.
+- 13_SunkenReefArena: Sunken reef arena environment.
+
+3. Environment Elements
+- Terrain and landscape.
+- Environmental objects and decorations.
+- Lighting and atmosphere.
+- Scene layout and exploration spaces.
+
+4. Design Goals
+- Create visually distinct environments.
+- Support player exploration.
+- Provide suitable spaces for multiplayer gameplay.
+- Maintain consistency across game scenes.
+
+PROJECT: PIXEL-2.5D
+ENGINE: UNITY 6
