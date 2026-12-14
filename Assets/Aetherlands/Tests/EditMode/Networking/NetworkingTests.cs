@@ -210,6 +210,68 @@ namespace Aetherlands.Networking.Tests
         }
 
         [Test]
+        public void TradePolicy_AllowsOneSidedGiftOffersAndRejectsInvalidGiftSpecs()
+        {
+            // Valid one-sided gift: offered item >= 1, requested item empty & qty == 0.
+            Assert.IsTrue(CoastalTradePolicy.IsValidOfferSpec(1, 2, "sea_shell", 3, "", 0));
+            Assert.IsTrue(CoastalTradePolicy.IsValidOfferSpec(1, 2, "sea_shell", 1, null, 0));
+            Assert.IsTrue(CoastalTradePolicy.IsValidOfferSpec(1, 2, "sea_shell", 1, "   ", 0));
+
+            Assert.IsTrue(CoastalTradePolicy.IsGiftOffer("sea_shell", 3, "", 0));
+            Assert.IsFalse(CoastalTradePolicy.IsGiftOffer("sea_shell", 3, "tidal_pearl", 1));
+            Assert.IsFalse(CoastalTradePolicy.IsGiftOffer("", 0, "", 0));
+
+            // Empty offers, self-gifts, mismatched request fields, and out-of-bounds quantities are rejected.
+            Assert.IsFalse(CoastalTradePolicy.IsValidOfferSpec(1, 2, "", 0, "", 0));
+            Assert.IsFalse(CoastalTradePolicy.IsValidOfferSpec(1, 2, "sea_shell", 0, "", 0));
+            Assert.IsFalse(CoastalTradePolicy.IsValidOfferSpec(1, 1, "sea_shell", 1, "", 0));
+            Assert.IsFalse(CoastalTradePolicy.IsValidOfferSpec(1, 2, "sea_shell", 1, "tidal_pearl", 0));
+            Assert.IsFalse(CoastalTradePolicy.IsValidOfferSpec(1, 2, "sea_shell", 1, "", 2));
+            Assert.IsFalse(CoastalTradePolicy.IsValidOfferSpec(1, 2, "sea_shell", 100, "", 0));
+            Assert.IsFalse(CoastalTradePolicy.IsValidOfferSpec(1, 2, "sea_shell", 1, "", -1));
+        }
+
+        [Test]
+        public void TradeOfferSnapshot_IsGift_DistinguishesGiftFromBilateralOffer()
+        {
+            TradeOfferSnapshot gift = new TradeOfferSnapshot(1, default, default, "sea_shell", 2, "", 0);
+            TradeOfferSnapshot bilateral = new TradeOfferSnapshot(2, default, default, "sea_shell", 2, "tidal_pearl", 1);
+
+            Assert.IsTrue(gift.IsGift);
+            Assert.IsFalse(bilateral.IsGift);
+        }
+
+        [Test]
+        public void TradePolicy_MasterHandover_PreservesActiveOneSidedGiftOffers()
+        {
+            List<CoastalTradePolicy.ReconciledOfferRecord> records = new List<CoastalTradePolicy.ReconciledOfferRecord>
+            {
+                new CoastalTradePolicy.ReconciledOfferRecord
+                {
+                    OwnerId = 2,
+                    RecipientId = 3,
+                    OfferId = 9,
+                    OfferedItemId = "sea_shell",
+                    OfferedQty = 2,
+                    RequestedItemId = "",
+                    RequestedQty = 0
+                }
+            };
+
+            HashSet<int> onlinePeers = new HashSet<int> { 2, 3 };
+            int reconciledNextOfferId = CoastalTradePolicy.ReconcileOffersForOnlinePeers(records, onlinePeers, currentNextOfferId: 5);
+
+            Assert.AreEqual(2, records[0].OwnerId);
+            Assert.AreEqual(3, records[0].RecipientId);
+            Assert.AreEqual(9, records[0].OfferId);
+            Assert.AreEqual("sea_shell", records[0].OfferedItemId);
+            Assert.AreEqual(2, records[0].OfferedQty);
+            Assert.AreEqual("", records[0].RequestedItemId);
+            Assert.AreEqual(0, records[0].RequestedQty);
+            Assert.AreEqual(9, reconciledNextOfferId);
+        }
+
+        [Test]
         public void TradePolicy_MasterHandover_PreservesActiveOnlineOffersAndCleansDisconnectedPeers()
         {
             List<CoastalTradePolicy.ReconciledOfferRecord> records = new List<CoastalTradePolicy.ReconciledOfferRecord>

@@ -40,6 +40,8 @@ namespace Aetherlands.Networking
         public readonly string RequestedItemId;
         public readonly int RequestedQty;
 
+        public bool IsGift => CoastalTradePolicy.IsGiftOffer(OfferedItemId, OfferedQty, RequestedItemId, RequestedQty);
+
         public TradeOfferSnapshot(
             int offerId,
             PlayerRef seller,
@@ -229,7 +231,17 @@ namespace Aetherlands.Networking
         }
 
         /// <summary>
-        /// Proposes a general bilateral item trade to another online peer.
+        /// Proposes a one-sided gift (offered item with nothing requested in return) to another online peer.
+        /// Recipient still explicitly Accepts or Declines (or sender Cancels).
+        /// </summary>
+        public void OfferGift(PlayerRef target, string offeredItemId, int offeredQty = 1)
+        {
+            OfferItem(target, offeredItemId, offeredQty, string.Empty, 0);
+        }
+
+        /// <summary>
+        /// Proposes a general bilateral item trade or one-sided gift (requestedQty = 0, requestedItemId = empty)
+        /// to another online peer.
         /// </summary>
         public void OfferItem(
             PlayerRef target,
@@ -244,7 +256,7 @@ namespace Aetherlands.Networking
             }
 
             string cleanOffered = offeredItemId != null ? offeredItemId.Trim() : string.Empty;
-            string cleanRequested = requestedItemId != null ? requestedItemId.Trim() : string.Empty;
+            string cleanRequested = requestedQty > 0 && requestedItemId != null ? requestedItemId.Trim() : string.Empty;
 
             if (!CoastalTradePolicy.IsValidOfferSpec(
                 Runner.LocalPlayer.RawEncoded,
@@ -257,7 +269,7 @@ namespace Aetherlands.Networking
                 return;
             }
 
-            bool isLegacyPearl = string.Equals(cleanOffered, PearlItemId, StringComparison.Ordinal);
+            bool isLegacyPearl = IsLegacyShellPearlTrade(cleanOffered, offeredQty, cleanRequested, requestedQty, out bool givesPearl) && givesPearl;
             Submit(new SocialCommand
             {
                 Kind = 1,
@@ -463,14 +475,19 @@ namespace Aetherlands.Networking
             int offeredQty = command.OfferedQty;
             int requestedQty = command.RequestedQty;
 
-            // Backwards compatibility for legacy Flag-only Shell/Pearl offers.
-            if (string.IsNullOrEmpty(offeredId) || string.IsNullOrEmpty(requestedId))
+            // Backwards compatibility for legacy Flag-only Shell/Pearl offers (when both sides are empty).
+            if (string.IsNullOrEmpty(offeredId) && string.IsNullOrEmpty(requestedId) && offeredQty <= 0 && requestedQty <= 0)
             {
                 bool givePearl = command.Flag;
                 offeredId = givePearl ? PearlItemId : ShellItemId;
                 requestedId = givePearl ? ShellItemId : PearlItemId;
                 offeredQty = 1;
                 requestedQty = 1;
+            }
+            else if (requestedQty == 0 && string.IsNullOrEmpty(requestedId))
+            {
+                // Explicit one-sided gift: keep requested side empty.
+                requestedId = string.Empty;
             }
 
             if (!CoastalTradePolicy.IsValidOfferSpec(
@@ -528,15 +545,26 @@ namespace Aetherlands.Networking
 
             if (outcome == TradeResolutionOutcome.Accepted)
             {
-                string sellerItemId = offer.OfferedItemId.ToString();
-                string buyerItemId = offer.RequestedItemId.ToString();
-                int sellerQty = offer.OfferedQty > 0 ? offer.OfferedQty : 1;
-                int buyerQty = offer.RequestedQty > 0 ? offer.RequestedQty : 1;
+                string sellerItemId = offer.OfferedItemId.ToString().Trim();
+                string buyerItemId = offer.RequestedItemId.ToString().Trim();
+                int sellerQty = offer.OfferedQty;
+                int buyerQty = offer.RequestedQty;
 
-                if (string.IsNullOrWhiteSpace(sellerItemId) || string.IsNullOrWhiteSpace(buyerItemId))
+                if (string.IsNullOrWhiteSpace(sellerItemId) && string.IsNullOrWhiteSpace(buyerItemId))
                 {
                     sellerItemId = offer.GivesPearl ? PearlItemId : ShellItemId;
                     buyerItemId = offer.GivesPearl ? ShellItemId : PearlItemId;
+                    sellerQty = 1;
+                    buyerQty = 1;
+                }
+                else
+                {
+                    if (sellerQty < 0) sellerQty = 0;
+                    if (buyerQty <= 0 || string.IsNullOrWhiteSpace(buyerItemId))
+                    {
+                        buyerItemId = string.Empty;
+                        buyerQty = 0;
+                    }
                 }
 
                 if (IsLegacyShellPearlTrade(sellerItemId, sellerQty, buyerItemId, buyerQty, out bool givesPearl))
@@ -699,16 +727,27 @@ namespace Aetherlands.Networking
 
         private static TradeOfferSnapshot BuildOfferSnapshot(in TravelerBag bag)
         {
-            string offeredId = bag.OfferedItemId.ToString();
-            string requestedId = bag.RequestedItemId.ToString();
-            if (string.IsNullOrWhiteSpace(offeredId) || string.IsNullOrWhiteSpace(requestedId))
+            string offeredId = bag.OfferedItemId.ToString().Trim();
+            string requestedId = bag.RequestedItemId.ToString().Trim();
+            int offeredQty = bag.OfferedQty;
+            int requestedQty = bag.RequestedQty;
+
+            if (string.IsNullOrWhiteSpace(offeredId) && string.IsNullOrWhiteSpace(requestedId))
             {
                 offeredId = bag.GivesPearl ? PearlItemId : ShellItemId;
                 requestedId = bag.GivesPearl ? ShellItemId : PearlItemId;
+                offeredQty = 1;
+                requestedQty = 1;
             }
-
-            int offeredQty = bag.OfferedQty > 0 ? bag.OfferedQty : 1;
-            int requestedQty = bag.RequestedQty > 0 ? bag.RequestedQty : 1;
+            else
+            {
+                if (offeredQty <= 0) offeredQty = 1;
+                if (requestedQty <= 0 || string.IsNullOrWhiteSpace(requestedId))
+                {
+                    requestedId = string.Empty;
+                    requestedQty = 0;
+                }
+            }
 
             return new TradeOfferSnapshot(
                 bag.OfferId,

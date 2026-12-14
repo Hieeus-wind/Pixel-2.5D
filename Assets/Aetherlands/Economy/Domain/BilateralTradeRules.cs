@@ -41,6 +41,7 @@ namespace Aetherlands.Economy
         public TradeOfferStatus Status;
 
         public bool IsPending => Status == TradeOfferStatus.Pending;
+        public bool IsGift => (OfferedQuantity > 0 || OfferedGold > 0) && RequestedQuantity == 0 && RequestedGold == 0;
     }
 
     /// <summary>

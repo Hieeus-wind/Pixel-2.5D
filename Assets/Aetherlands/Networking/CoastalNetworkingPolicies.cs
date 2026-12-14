@@ -251,7 +251,7 @@ namespace Aetherlands.Networking
                 return false;
             }
 
-            if (string.IsNullOrWhiteSpace(offeredItemId) || string.IsNullOrWhiteSpace(requestedItemId))
+            if (string.IsNullOrWhiteSpace(offeredItemId))
             {
                 return false;
             }
@@ -261,12 +261,30 @@ namespace Aetherlands.Networking
                 return false;
             }
 
-            if (requestedQty < 1 || requestedQty > MaxTradeQuantity)
+            if (requestedQty < 0 || requestedQty > MaxTradeQuantity)
             {
                 return false;
             }
 
-            return true;
+            if (requestedQty == 0)
+            {
+                // One-sided gift: nothing requested in return.
+                return string.IsNullOrWhiteSpace(requestedItemId);
+            }
+
+            return !string.IsNullOrWhiteSpace(requestedItemId);
+        }
+
+        public static bool IsGiftOffer(
+            string offeredItemId,
+            int offeredQty,
+            string requestedItemId,
+            int requestedQty)
+        {
+            return offeredQty > 0
+                && !string.IsNullOrWhiteSpace(offeredItemId)
+                && requestedQty == 0
+                && string.IsNullOrWhiteSpace(requestedItemId);
         }
 
         public static TradeResolutionOutcome EvaluateResolution(

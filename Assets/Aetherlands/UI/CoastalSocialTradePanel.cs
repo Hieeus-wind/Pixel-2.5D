@@ -132,6 +132,9 @@ namespace Aetherlands.UI
         readonly UnityEngine.UI.Image offerIcon;
         readonly UnityEngine.UI.Text offerLabel;
         readonly UnityEngine.UI.Text requestPickerCaption;
+        readonly UnityEngine.UI.Button giftToggleBtn;
+        readonly UnityEngine.UI.Image giftToggleBtnImage;
+        readonly UnityEngine.UI.Text giftToggleBtnLabel;
         readonly UnityEngine.UI.Image requestIcon;
         readonly UnityEngine.UI.Text requestLabel;
         readonly UnityEngine.UI.Button sendOfferBtn;
@@ -248,8 +251,8 @@ namespace Aetherlands.UI
             sendChatRect.anchoredPosition = new Vector2(0f, 0f);
             sendChatRect.sizeDelta = new Vector2(68f, 36f);
 
-            // Column 3 (Right, 310px): Bilateral Trade Box.
-            var tradeCol = CreateColumn(window.transform, "TradeColumn", 574f, 310f, GameLocalization.T("BILATERAL TRADE", "GIAO DỊCH HAI CHIỀU"), out tradeCaptionText);
+            // Column 3 (Right, 310px): Trade & Gift Box.
+            var tradeCol = CreateColumn(window.transform, "TradeColumn", 574f, 310f, GameLocalization.T("TRADE & GIFTS", "GIAO DỊCH & TẶNG ĐỒ"), out tradeCaptionText);
 
             // Offer builder card (top half).
             var builderCard = CoastalUiFactory.CreatePanel("TradeBuilderCard", tradeCol.transform, sprites.SlateInnerBox, UnityEngine.UI.Image.Type.Sliced, false, out var builderRect);
@@ -268,6 +271,15 @@ namespace Aetherlands.UI
 
             BuildItemPickerRow(builderCard.transform, "YOU OFFER (x1)", GameLocalization.T("YOU OFFER (x1)", "BẠN ĐỀ NGHỊ (x1)"), -32f, () => CycleOffer(-1), () => CycleOffer(1), out offerPickerCaption, out offerIcon, out offerLabel);
             BuildItemPickerRow(builderCard.transform, "YOU REQUEST (x1)", GameLocalization.T("YOU REQUEST (x1)", "BẠN YÊU CẦU (x1)"), -92f, () => CycleRequest(-1), () => CycleRequest(1), out requestPickerCaption, out requestIcon, out requestLabel);
+            requestPickerCaption.rectTransform.sizeDelta = new Vector2(-124f, 16f);
+
+            giftToggleBtn = CoastalUiFactory.CreateButton("GiftToggleBtn", builderCard.transform, sprites.SilverButton, font, GameLocalization.T("Gift Mode", "Chế độ Tặng"), 10, CoastalUiPixelArt.InkOutline, HandleToggleGiftMode, out var giftRect, out giftToggleBtnLabel);
+            giftToggleBtnImage = giftToggleBtn.GetComponent<UnityEngine.UI.Image>();
+            giftRect.anchorMin = new Vector2(1f, 1f);
+            giftRect.anchorMax = new Vector2(1f, 1f);
+            giftRect.pivot = new Vector2(1f, 1f);
+            giftRect.anchoredPosition = new Vector2(-10f, -90f);
+            giftRect.sizeDelta = new Vector2(104f, 18f);
 
             sendOfferBtn = CoastalUiFactory.CreateButton("SendOfferBtn", builderCard.transform, sprites.GoldButton, font, GameLocalization.T("Offer", "Đề nghị"), 13, CoastalUiPixelArt.InkDeep, HandleSendOffer, out var sendOfferRect, out sendOfferBtnLabel);
             sendOfferRect.anchorMin = new Vector2(0f, 0f);
@@ -410,10 +422,8 @@ namespace Aetherlands.UI
                 chatPh.text = GameLocalization.T("Type message...", "Nhập tin nhắn...");
             }
             if (sendChatBtnLabel != null) sendChatBtnLabel.text = GameLocalization.T("Send", "Gửi");
-            if (tradeCaptionText != null) tradeCaptionText.text = GameLocalization.T("BILATERAL TRADE", "GIAO DỊCH HAI CHIỀU");
+            if (tradeCaptionText != null) tradeCaptionText.text = GameLocalization.T("TRADE & GIFTS", "GIAO DỊCH & TẶNG ĐỒ");
             if (offerPickerCaption != null) offerPickerCaption.text = GameLocalization.T("YOU OFFER (x1)", "BẠN ĐỀ NGHỊ (x1)");
-            if (requestPickerCaption != null) requestPickerCaption.text = GameLocalization.T("YOU REQUEST (x1)", "BẠN YÊU CẦU (x1)");
-            if (sendOfferBtnLabel != null) sendOfferBtnLabel.text = GameLocalization.T("Offer", "Đề nghị");
             if (offersHeaderLabel != null) offersHeaderLabel.text = GameLocalization.T("ACTIVE OFFERS", "ĐỀ NGHỊ ĐANG MỞ");
             if (offersEmptyText != null) offersEmptyText.text = GameLocalization.T("No incoming or outgoing offers.", "Không có đề nghị giao dịch nào.");
             Refresh(inventory, runner);
@@ -578,26 +588,61 @@ namespace Aetherlands.UI
                 offerLabel.text = GameLocalization.T("No tradeable items", "Không có đồ giao dịch");
             }
 
-            // Request picker display.
-            if (catalogTradeableIds.Count > 0)
+            // Request picker display (index 0 = Gift / Nothing requested; 1..N = catalog tradeable item).
+            int totalRequestOptions = catalogTradeableIds.Count + 1;
+            requestItemCursor = ((requestItemCursor % totalRequestOptions) + totalRequestOptions) % totalRequestOptions;
+            bool isGiftMode = requestItemCursor == 0;
+
+            if (isGiftMode)
             {
-                requestItemCursor = ((requestItemCursor % catalogTradeableIds.Count) + catalogTradeableIds.Count) % catalogTradeableIds.Count;
-                string reqId = catalogTradeableIds[requestItemCursor];
-                string display = ResolveItemName(inventory, reqId);
-                requestIcon.sprite = sprites.GetItemIcon(reqId);
-                requestIcon.enabled = requestIcon.sprite != null;
-                requestLabel.text = display;
+                if (requestPickerCaption != null)
+                {
+                    requestPickerCaption.text = GameLocalization.T("YOU REQUEST (GIFT)", "BẠN YÊU CẦU (TẶNG)");
+                }
+                requestIcon.enabled = false;
+                requestLabel.rectTransform.offsetMin = new Vector2(38f, 2f);
+                requestLabel.text = GameLocalization.T("Gift (Nothing requested)", "Tặng (Không yêu cầu trả lại)");
+                requestLabel.color = CoastalUiPixelArt.MintFoam;
+                if (giftToggleBtnImage != null) giftToggleBtnImage.sprite = sprites.TealButton;
+                if (giftToggleBtnLabel != null)
+                {
+                    giftToggleBtnLabel.text = GameLocalization.T("Gift: ON", "Tặng: BẬT");
+                    giftToggleBtnLabel.color = CoastalUiPixelArt.SelectIceWhite;
+                }
+                if (sendOfferBtnLabel != null)
+                {
+                    sendOfferBtnLabel.text = GameLocalization.T("Send Gift", "Gửi Quà Tặng");
+                }
             }
             else
             {
-                requestIcon.enabled = false;
-                requestLabel.text = GameLocalization.T("None", "Không có");
+                if (requestPickerCaption != null)
+                {
+                    requestPickerCaption.text = GameLocalization.T("YOU REQUEST (x1)", "BẠN YÊU CẦU (x1)");
+                }
+                string reqId = catalogTradeableIds[requestItemCursor - 1];
+                string display = ResolveItemName(inventory, reqId);
+                requestIcon.sprite = sprites.GetItemIcon(reqId);
+                requestIcon.enabled = requestIcon.sprite != null;
+                requestLabel.rectTransform.offsetMin = new Vector2(70f, 2f);
+                requestLabel.text = display;
+                requestLabel.color = CoastalUiPixelArt.SelectIceWhite;
+                if (giftToggleBtnImage != null) giftToggleBtnImage.sprite = sprites.SilverButton;
+                if (giftToggleBtnLabel != null)
+                {
+                    giftToggleBtnLabel.text = GameLocalization.T("Gift Mode", "Chế độ Tặng");
+                    giftToggleBtnLabel.color = CoastalUiPixelArt.InkOutline;
+                }
+                if (sendOfferBtnLabel != null)
+                {
+                    sendOfferBtnLabel.text = GameLocalization.T("Offer", "Đề nghị");
+                }
             }
 
             sendOfferBtn.interactable = exchangeReady
                 && selectedPartner != PlayerRef.None
                 && ownedTradeableIds.Count > 0
-                && catalogTradeableIds.Count > 0;
+                && (isGiftMode || catalogTradeableIds.Count > 0);
         }
 
         void RefreshOffers(PlayerInventory inventory, CoastalSessionRunner runner, CoastalWorldRecord record, bool exchangeReady)
@@ -615,11 +660,21 @@ namespace Aetherlands.UI
                     row.IsOutgoing = true;
                     string recipientName = runner.GetPeerDisplayName(outgoing.Recipient);
                     string offerName = ResolveItemName(inventory, outgoing.OfferedItemId);
-                    string reqName = ResolveItemName(inventory, outgoing.RequestedItemId);
-                    row.SummaryText.text = GameLocalization.TF(
-                        "Outgoing to {0}: {1}x {2} -> {3}x {4}",
-                        "Gửi đến {0}: {1}x {2} -> {3}x {4}",
-                        recipientName, outgoing.OfferedQty, offerName, outgoing.RequestedQty, reqName);
+                    if (outgoing.IsGift)
+                    {
+                        row.SummaryText.text = GameLocalization.TF(
+                            "Gift to {0}: {1}x {2} (Nothing requested)",
+                            "Tặng {0}: {1}x {2} (Không yêu cầu trả lại)",
+                            recipientName, outgoing.OfferedQty, offerName);
+                    }
+                    else
+                    {
+                        string reqName = ResolveItemName(inventory, outgoing.RequestedItemId);
+                        row.SummaryText.text = GameLocalization.TF(
+                            "Outgoing to {0}: {1}x {2} -> {3}x {4}",
+                            "Gửi đến {0}: {1}x {2} -> {3}x {4}",
+                            recipientName, outgoing.OfferedQty, offerName, outgoing.RequestedQty, reqName);
+                    }
                     row.PrimaryBtn.GetComponent<UnityEngine.UI.Image>().sprite = sprites.CoralButton;
                     row.PrimaryLabel.text = GameLocalization.T("Cancel", "Hủy");
                     row.PrimaryBtn.interactable = true;
@@ -635,19 +690,33 @@ namespace Aetherlands.UI
                     row.IsOutgoing = false;
                     string sellerName = runner.GetPeerDisplayName(inc.Seller);
                     string offerName = ResolveItemName(inventory, inc.OfferedItemId);
-                    string reqName = ResolveItemName(inventory, inc.RequestedItemId);
-                    row.SummaryText.text = GameLocalization.TF(
-                        "{0} offers {1}x {2} for {3}x {4}",
-                        "{0} đề nghị {1}x {2} đổi {3}x {4}",
-                        sellerName, inc.OfferedQty, offerName, inc.RequestedQty, reqName);
+                    if (inc.IsGift)
+                    {
+                        row.SummaryText.text = GameLocalization.TF(
+                            "{0} gifts you {1}x {2} (Nothing requested)",
+                            "{0} tặng bạn {1}x {2} (Không yêu cầu trả lại)",
+                            sellerName, inc.OfferedQty, offerName);
+                    }
+                    else
+                    {
+                        string reqName = ResolveItemName(inventory, inc.RequestedItemId);
+                        row.SummaryText.text = GameLocalization.TF(
+                            "{0} offers {1}x {2} for {3}x {4}",
+                            "{0} đề nghị {1}x {2} đổi {3}x {4}",
+                            sellerName, inc.OfferedQty, offerName, inc.RequestedQty, reqName);
+                    }
                     row.PrimaryBtn.GetComponent<UnityEngine.UI.Image>().sprite = sprites.TealButton;
                     row.PrimaryLabel.text = GameLocalization.T("Accept", "Chấp nhận");
                     if (row.SecondaryLabel != null)
                     {
                         row.SecondaryLabel.text = GameLocalization.T("Decline", "Từ chối");
                     }
-                    bool canAfford = inventory != null && inventory.Model.GetCount(inc.RequestedItemId) >= inc.RequestedQty;
-                    row.PrimaryBtn.interactable = canAfford;
+                    bool canAccept = inc.IsGift
+                        ? CanReceiveGift(inventory, inc.OfferedItemId, inc.OfferedQty)
+                        : (inventory != null
+                            && inventory.Model.GetCount(inc.RequestedItemId) >= inc.RequestedQty
+                            && CanReceiveAfterTrade(inventory, inc.RequestedItemId, inc.RequestedQty, inc.OfferedItemId, inc.OfferedQty));
+                    row.PrimaryBtn.interactable = canAccept;
                     row.SecondaryBtn.gameObject.SetActive(true);
                 }
             }
@@ -707,6 +776,19 @@ namespace Aetherlands.UI
             Refresh(boundInventory, boundRunner);
         }
 
+        void HandleToggleGiftMode()
+        {
+            if (requestItemCursor == 0 && catalogTradeableIds.Count > 0)
+            {
+                requestItemCursor = 1;
+            }
+            else
+            {
+                requestItemCursor = 0;
+            }
+            Refresh(boundInventory, boundRunner);
+        }
+
         void HandleSendChat()
         {
             CoastalWorldRecord record = CoastalWorldRecord.Active;
@@ -723,10 +805,9 @@ namespace Aetherlands.UI
         {
             CoastalWorldRecord record = CoastalWorldRecord.Active;
             if (record == null || !record.Ready || !record.IsInteractionAllowed) return;
-            if (selectedPartner == PlayerRef.None || ownedTradeableIds.Count == 0 || catalogTradeableIds.Count == 0) return;
+            if (selectedPartner == PlayerRef.None || ownedTradeableIds.Count == 0) return;
 
             string offerId = ownedTradeableIds[offerItemCursor];
-            string reqId = catalogTradeableIds[requestItemCursor];
             if (boundInventory == null || boundInventory.Model.GetCount(offerId) < 1)
             {
                 tradeFeedbackText.text = GameLocalization.T("You no longer own that item.", "Bạn không còn sở hữu vật phẩm đó.");
@@ -734,6 +815,17 @@ namespace Aetherlands.UI
                 return;
             }
 
+            if (requestItemCursor == 0)
+            {
+                record.OfferGift(selectedPartner, offerId, 1);
+                tradeFeedbackText.text = GameLocalization.T("Gift offer sent!", "Đã gửi lời tặng quà!");
+                tradeFeedbackText.color = CoastalUiPixelArt.MintFoam;
+                Refresh(boundInventory, boundRunner);
+                return;
+            }
+
+            if (catalogTradeableIds.Count == 0) return;
+            string reqId = catalogTradeableIds[requestItemCursor - 1];
             record.OfferItem(selectedPartner, offerId, 1, reqId, 1);
             tradeFeedbackText.text = GameLocalization.T("Trade offer sent!", "Đã gửi đề nghị giao dịch!");
             tradeFeedbackText.color = CoastalUiPixelArt.LanternGlow;
@@ -748,14 +840,36 @@ namespace Aetherlands.UI
             if (row.IsOutgoing)
             {
                 record.CancelOffer(row.Offer.OfferId);
-                tradeFeedbackText.text = GameLocalization.T("Outgoing offer cancelled.", "Đã hủy đề nghị giao dịch.");
+                tradeFeedbackText.text = row.Offer.IsGift
+                    ? GameLocalization.T("Gift offer cancelled.", "Đã hủy lời tặng quà.")
+                    : GameLocalization.T("Outgoing offer cancelled.", "Đã hủy đề nghị giao dịch.");
                 tradeFeedbackText.color = CoastalUiPixelArt.Parchment;
+            }
+            else if (row.Offer.IsGift)
+            {
+                if (!CanReceiveGift(boundInventory, row.Offer.OfferedItemId, row.Offer.OfferedQty))
+                {
+                    tradeFeedbackText.text = GameLocalization.T("Your pack is full! Free a slot to accept.", "Túi đã đầy! Hãy dọn ô trống để nhận.");
+                    tradeFeedbackText.color = CoastalUiPixelArt.CoralLight;
+                    return;
+                }
+
+                record.AcceptOffer(row.Offer.Seller, row.Offer.OfferId);
+                tradeFeedbackText.text = GameLocalization.T("Accepted gift!", "Đã nhận quà tặng!");
+                tradeFeedbackText.color = CoastalUiPixelArt.CatchGreenLight;
             }
             else
             {
                 if (boundInventory == null || boundInventory.Model.GetCount(row.Offer.RequestedItemId) < row.Offer.RequestedQty)
                 {
                     tradeFeedbackText.text = GameLocalization.T("Missing requested item in your pack.", "Thiếu vật phẩm yêu cầu trong túi.");
+                    tradeFeedbackText.color = CoastalUiPixelArt.CoralLight;
+                    return;
+                }
+
+                if (!CanReceiveAfterTrade(boundInventory, row.Offer.RequestedItemId, row.Offer.RequestedQty, row.Offer.OfferedItemId, row.Offer.OfferedQty))
+                {
+                    tradeFeedbackText.text = GameLocalization.T("Your pack is full! Free a slot to accept.", "Túi đã đầy! Hãy dọn ô trống để nhận.");
                     tradeFeedbackText.color = CoastalUiPixelArt.CoralLight;
                     return;
                 }
@@ -775,10 +889,36 @@ namespace Aetherlands.UI
             if (!row.IsOutgoing)
             {
                 record.DeclineOffer(row.Offer.Seller, row.Offer.OfferId);
-                tradeFeedbackText.text = GameLocalization.T("Declined trade offer.", "Đã từ chối giao dịch.");
+                tradeFeedbackText.text = row.Offer.IsGift
+                    ? GameLocalization.T("Declined gift offer.", "Đã từ chối quà tặng.")
+                    : GameLocalization.T("Declined trade offer.", "Đã từ chối giao dịch.");
                 tradeFeedbackText.color = CoastalUiPixelArt.Parchment;
                 Refresh(boundInventory, boundRunner);
             }
+        }
+
+        static bool CanReceiveGift(PlayerInventory inventory, string itemId, int qty)
+        {
+            if (inventory == null || string.IsNullOrEmpty(itemId) || qty <= 0) return false;
+            inventory.EnsureInitialized();
+            int maxStack = 99;
+            if (inventory.Catalog != null && inventory.Catalog.TryGetSpec(itemId, out ItemSpec spec))
+            {
+                maxStack = spec.MaxStack;
+            }
+            return inventory.Model.CanAddItem(itemId, qty, maxStack);
+        }
+
+        static bool CanReceiveAfterTrade(PlayerInventory inventory, string removeId, int removeQty, string addId, int addQty)
+        {
+            if (inventory == null || string.IsNullOrEmpty(addId) || addQty <= 0) return false;
+            inventory.EnsureInitialized();
+            int maxStack = 99;
+            if (inventory.Catalog != null && inventory.Catalog.TryGetSpec(addId, out ItemSpec spec))
+            {
+                maxStack = spec.MaxStack;
+            }
+            return inventory.Model.CanReceiveAfterRemoving(removeId, removeQty, addId, addQty, maxStack);
         }
 
         static string ResolveItemName(PlayerInventory inventory, string itemId)

@@ -173,9 +173,28 @@ namespace Aetherlands.UI
             dim.GetComponent<Image>().color = new Color32(12, 16, 26, 130);
             CoastalUiFactory.Stretch(dimRect, 0f, 0f, 0f, 0f);
 
-            // Centered Silver-Steel Window
+            // Game Logo Banner above the Auth Window (visible across Login, Register & Recover)
+            Sprite logoSprite = GameLogoLoader.LoadLogoSprite();
+            if (logoSprite != null)
+            {
+                var logoObj = new GameObject("AuthGameLogo");
+                logoObj.transform.SetParent(canvasGo.transform, false);
+                var logoImg = logoObj.AddComponent<Image>();
+                logoImg.sprite = logoSprite;
+                logoImg.preserveAspect = true;
+                logoImg.raycastTarget = false;
+                var logoRect = logoImg.rectTransform;
+                CoastalUiFactory.SetCenter(logoRect, 300f, 150f);
+                logoRect.anchoredPosition = new Vector2(0f, 282f);
+            }
+
+            // Centered Silver-Steel Window (shifted cleanly below the logo)
             var window = CoastalUiFactory.CreatePanel("AuthWindow", canvasGo.transform, sprites.SilverPanel, Image.Type.Sliced, true, out var winRect);
-            CoastalUiFactory.SetCenter(winRect, 540f, 568f);
+            CoastalUiFactory.SetCenter(winRect, 540f, logoSprite != null ? 552f : 568f);
+            if (logoSprite != null)
+            {
+                winRect.anchoredPosition = new Vector2(0f, -68f);
+            }
 
             var clasp = CoastalUiFactory.CreatePanel("TopDiamondClasp", window.transform, sprites.DiamondClasp, Image.Type.Simple, false, out var claspRect);
             clasp.GetComponent<Image>().preserveAspect = true;

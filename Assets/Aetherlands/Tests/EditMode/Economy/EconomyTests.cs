@@ -310,6 +310,166 @@ namespace Aetherlands.Economy.Tests
         }
 
         [Test]
+        public void BilateralTrade_GiftItemOnly_TransfersAtomicallyWithNothingDeductedFromRecipient()
+        {
+            var sender = new InventoryModel();
+            sender.TryAddItem(ItemIds.SeaShell, 3, 99);
+            sender.AddGold(20);
+
+            var recipient = new InventoryModel();
+            recipient.TryAddItem(ItemIds.TidalPearl, 2, 99);
+            recipient.AddGold(10);
+
+            Assert.IsTrue(BilateralTradeRules.Create(
+                30, "alice", "bob", sender, _catalog,
+                ItemIds.SeaShell, 2, 0,
+                string.Empty, 0, 0,
+                out TradeOfferData offer, out TradeResult createRes));
+            Assert.AreEqual(TradeResult.Success, createRes);
+            Assert.IsTrue(offer.IsGift);
+            Assert.AreEqual(string.Empty, offer.RequestedItemId);
+            Assert.AreEqual(0, offer.RequestedQuantity);
+            Assert.AreEqual(0, offer.RequestedGold);
+
+            Assert.IsTrue(BilateralTradeRules.Accept(ref offer, "bob", sender, recipient, _catalog, out TradeResult acceptRes));
+            Assert.AreEqual(TradeResult.Success, acceptRes);
+            Assert.AreEqual(TradeOfferStatus.Accepted, offer.Status);
+
+            Assert.AreEqual(1, sender.GetCount(ItemIds.SeaShell));
+            Assert.AreEqual(20, sender.Gold);
+
+            Assert.AreEqual(2, recipient.GetCount(ItemIds.SeaShell));
+            Assert.AreEqual(2, recipient.GetCount(ItemIds.TidalPearl));
+            Assert.AreEqual(10, recipient.Gold);
+        }
+
+        [Test]
+        public void BilateralTrade_GiftGoldOnly_TransfersGoldWithNothingDeductedFromRecipient()
+        {
+            var sender = new InventoryModel();
+            sender.AddGold(50);
+
+            var recipient = new InventoryModel();
+            recipient.TryAddItem(ItemIds.SeaShell, 1, 99);
+            recipient.AddGold(10);
+
+            Assert.IsTrue(BilateralTradeRules.Create(
+                31, "alice", "bob", sender, _catalog,
+                string.Empty, 0, 35,
+                string.Empty, 0, 0,
+                out TradeOfferData offer, out TradeResult createRes));
+            Assert.AreEqual(TradeResult.Success, createRes);
+            Assert.IsTrue(offer.IsGift);
+
+            Assert.IsTrue(BilateralTradeRules.Accept(ref offer, "bob", sender, recipient, _catalog, out TradeResult acceptRes));
+            Assert.AreEqual(TradeResult.Success, acceptRes);
+            Assert.AreEqual(15, sender.Gold);
+            Assert.AreEqual(45, recipient.Gold);
+            Assert.AreEqual(1, recipient.GetCount(ItemIds.SeaShell));
+        }
+
+        [Test]
+        public void BilateralTrade_GiftItemAndGold_TransfersAtomicallyWithNothingRequested()
+        {
+            var sender = new InventoryModel();
+            sender.TryAddItem(ItemIds.CoastalBait, 4, 99);
+            sender.AddGold(40);
+
+            var recipient = new InventoryModel();
+            recipient.AddGold(5);
+
+            Assert.IsTrue(BilateralTradeRules.Create(
+                32, "alice", "bob", sender, _catalog,
+                ItemIds.CoastalBait, 3, 25,
+                string.Empty, 0, 0,
+                out TradeOfferData offer, out TradeResult createRes));
+            Assert.AreEqual(TradeResult.Success, createRes);
+            Assert.IsTrue(offer.IsGift);
+
+            Assert.IsTrue(BilateralTradeRules.Accept(ref offer, "bob", sender, recipient, _catalog, out TradeResult acceptRes));
+            Assert.AreEqual(TradeResult.Success, acceptRes);
+            Assert.AreEqual(1, sender.GetCount(ItemIds.CoastalBait));
+            Assert.AreEqual(15, sender.Gold);
+            Assert.AreEqual(3, recipient.GetCount(ItemIds.CoastalBait));
+            Assert.AreEqual(30, recipient.Gold);
+        }
+
+        [Test]
+        public void BilateralTrade_GiftValidation_EnforcesOwnershipTradeabilitySpaceEmptyAndDeclineCancel()
+        {
+            var sender = new InventoryModel();
+            sender.SetSlot(0, ItemIds.FishingRod, 1);
+            sender.TryAddItem(ItemIds.SeaShell, 2, 99);
+            sender.AddGold(15);
+
+            var recipient = new InventoryModel();
+
+            // Empty offer (nothing offered and nothing requested) must be rejected.
+            Assert.IsFalse(BilateralTradeRules.Create(
+                40, "alice", "bob", sender, _catalog,
+                string.Empty, 0, 0,
+                string.Empty, 0, 0,
+                out _, out TradeResult res));
+            Assert.AreEqual(TradeResult.InvalidOffer, res);
+
+            // Non-tradeable gift item must be rejected.
+            Assert.IsFalse(BilateralTradeRules.Create(
+                41, "alice", "bob", sender, _catalog,
+                ItemIds.FishingRod, 1, 0,
+                string.Empty, 0, 0,
+                out _, out res));
+            Assert.AreEqual(TradeResult.ItemNotTradeable, res);
+
+            // Insufficient sender item or gold must be rejected.
+            Assert.IsFalse(BilateralTradeRules.Create(
+                42, "alice", "bob", sender, _catalog,
+                ItemIds.SeaShell, 5, 0,
+                string.Empty, 0, 0,
+                out _, out res));
+            Assert.AreEqual(TradeResult.InsufficientSenderAssets, res);
+
+            Assert.IsFalse(BilateralTradeRules.Create(
+                43, "alice", "bob", sender, _catalog,
+                string.Empty, 0, 50,
+                string.Empty, 0, 0,
+                out _, out res));
+            Assert.AreEqual(TradeResult.InsufficientSenderAssets, res);
+
+            // Recipient with full inventory cannot accept an item gift.
+            var fullRecipient = new InventoryModel();
+            Assert.IsTrue(fullRecipient.TryAddItem(ItemIds.FishingRod, InventoryModel.TotalSlotCount, 1));
+            Assert.IsTrue(BilateralTradeRules.Create(
+                44, "alice", "bob", sender, _catalog,
+                ItemIds.SeaShell, 1, 0,
+                string.Empty, 0, 0,
+                out TradeOfferData giftToFull, out _));
+            Assert.IsFalse(BilateralTradeRules.Accept(ref giftToFull, "bob", sender, fullRecipient, _catalog, out res));
+            Assert.AreEqual(TradeResult.RecipientInventoryFull, res);
+            Assert.AreEqual(TradeOfferStatus.Pending, giftToFull.Status);
+            Assert.AreEqual(2, sender.GetCount(ItemIds.SeaShell));
+
+            // Recipient can Decline a gift; sender retains assets.
+            Assert.IsTrue(BilateralTradeRules.Decline(ref giftToFull, "bob", out res));
+            Assert.AreEqual(TradeResult.Success, res);
+            Assert.AreEqual(TradeOfferStatus.Declined, giftToFull.Status);
+            Assert.AreEqual(2, sender.GetCount(ItemIds.SeaShell));
+
+            // Sender can Cancel a gift; recipient receives nothing.
+            Assert.IsTrue(BilateralTradeRules.Create(
+                45, "alice", "bob", sender, _catalog,
+                ItemIds.SeaShell, 1, 10,
+                string.Empty, 0, 0,
+                out TradeOfferData cancelledGift, out _));
+            Assert.IsTrue(BilateralTradeRules.Cancel(ref cancelledGift, "alice", out res));
+            Assert.AreEqual(TradeResult.Success, res);
+            Assert.AreEqual(TradeOfferStatus.Cancelled, cancelledGift.Status);
+            Assert.AreEqual(2, sender.GetCount(ItemIds.SeaShell));
+            Assert.AreEqual(15, sender.Gold);
+            Assert.AreEqual(0, recipient.GetCount(ItemIds.SeaShell));
+            Assert.AreEqual(0, recipient.Gold);
+        }
+
+        [Test]
         public void ItemCatalog_RuntimeDefault_HasAll30ItemsAndExactCoastalFishIds()
         {
             Assert.AreEqual(30, _catalog.AllItems.Count);

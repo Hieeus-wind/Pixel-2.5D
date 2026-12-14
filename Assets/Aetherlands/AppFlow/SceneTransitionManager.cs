@@ -16,6 +16,9 @@ namespace Aetherlands.AppFlow
     /// </summary>
     public sealed class SceneTransitionManager : MonoBehaviour
     {
+        const float FadeInLeadSeconds = 0.24f;
+        const float MinDisplaySeconds = 0.38f;
+
         public bool IsTransitioning { get; private set; }
         public string LoadingStatus { get; private set; } = string.Empty;
         public float LoadingProgress { get; private set; }
@@ -51,18 +54,22 @@ namespace Aetherlands.AppFlow
         IEnumerator LoadSceneSimpleRoutine(string sceneName, string statusLabel)
         {
             IsTransitioning = true;
-            Notify(true, statusLabel, 0.1f);
+            float startTime = Time.unscaledTime;
+            Notify(true, statusLabel, 0.08f);
+            yield return WaitFadeInLead();
 
             var op = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
             if (op != null)
             {
                 while (!op.isDone)
                 {
-                    Notify(true, statusLabel, Mathf.Clamp01(0.1f + op.progress * 0.9f));
+                    Notify(true, statusLabel, Mathf.Clamp01(0.15f + op.progress * 0.80f));
                     yield return null;
                 }
             }
 
+            Notify(true, statusLabel, 1f);
+            yield return WaitMinDisplay(startTime);
             yield return null;
             IsTransitioning = false;
             Notify(false, string.Empty, 1f);
@@ -71,7 +78,9 @@ namespace Aetherlands.AppFlow
         IEnumerator LeaveGameplayToSceneRoutine(string targetScene, string statusLabel)
         {
             IsTransitioning = true;
-            Notify(true, statusLabel, 0.15f);
+            float startTime = Time.unscaledTime;
+            Notify(true, statusLabel, 0.10f);
+            yield return WaitFadeInLead();
 
             SaveLiveGameplayState(null, null);
 
@@ -91,11 +100,13 @@ namespace Aetherlands.AppFlow
             {
                 while (!op.isDone)
                 {
-                    Notify(true, statusLabel, Mathf.Clamp01(0.45f + op.progress * 0.55f));
+                    Notify(true, statusLabel, Mathf.Clamp01(0.45f + op.progress * 0.50f));
                     yield return null;
                 }
             }
 
+            Notify(true, statusLabel, 1f);
+            yield return WaitMinDisplay(startTime);
             yield return null;
             IsTransitioning = false;
             Notify(false, string.Empty, 1f);
@@ -104,10 +115,13 @@ namespace Aetherlands.AppFlow
         IEnumerator TravelToZoneRoutine(string targetZoneId, string targetPortalId, string sceneName)
         {
             IsTransitioning = true;
+            float startTime = Time.unscaledTime;
             var session = AppSessionRoot.EnsureInitialized();
             string zoneTitle = ZoneRegistry.ResolveDisplayName(targetZoneId);
 
-            Notify(true, $"Saving character before entering {zoneTitle}...", 0.15f);
+            Notify(true, $"Saving character before entering {zoneTitle}...", 0.10f);
+            yield return WaitFadeInLead();
+
             SaveLiveGameplayState(targetZoneId, targetPortalId);
 
             session.ActiveZoneId = targetZoneId;
@@ -165,8 +179,35 @@ namespace Aetherlands.AppFlow
                 }
             }
 
+            Notify(true, $"Entering {zoneTitle}...", 1f);
+            yield return WaitMinDisplay(startTime);
             IsTransitioning = false;
             Notify(false, string.Empty, 1f);
+        }
+
+        static IEnumerator WaitFadeInLead()
+        {
+            if (IsAutomatedTestEnvironment()) yield break;
+            float elapsed = 0f;
+            while (elapsed < FadeInLeadSeconds)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
+        }
+
+        static IEnumerator WaitMinDisplay(float startTime)
+        {
+            if (IsAutomatedTestEnvironment()) yield break;
+            while (Time.unscaledTime - startTime < MinDisplaySeconds)
+            {
+                yield return null;
+            }
+        }
+
+        static bool IsAutomatedTestEnvironment()
+        {
+            return GameObject.Find("Code-based tests runner") != null;
         }
 
         public static void SaveLiveGameplayState(string overrideZoneId, string overridePortalId)
