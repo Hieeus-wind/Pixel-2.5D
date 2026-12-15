@@ -1,0 +1,31 @@
+
+using UnityEngine;
+
+public class CharacterGroundDetection : MonoBehaviour
+{
+    [Header("Ground Settings")]
+    public Transform groundCheck;
+    public float groundDistance = 0.2f;
+    public LayerMask groundLayer;
+
+    public bool IsGrounded { get; private set; }
+
+    private void Update()
+    {
+        CheckGround();
+    }
+
+    private void CheckGround()
+    {
+        IsGrounded = Physics.CheckSphere(
+            groundCheck.position,
+            groundDistance,
+            groundLayer
+        );
+
+        if (IsGrounded)
+        {
+            Debug.Log("Character is grounded.");
+        }
+    }
+}
