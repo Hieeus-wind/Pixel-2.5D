@@ -1,0 +1,35 @@
+
+using UnityEngine;
+
+public class RhythmComboSystem : MonoBehaviour
+{
+    public int currentCombo = 0;
+    public int maxCombo = 0;
+    public int score = 0;
+
+    public void RegisterHit()
+    {
+        currentCombo++;
+        score += 100;
+
+        if (currentCombo > maxCombo)
+        {
+            maxCombo = currentCombo;
+        }
+
+        Debug.Log("Perfect Hit! Combo: " + currentCombo);
+    }
+
+    public void RegisterMiss()
+    {
+        currentCombo = 0;
+        Debug.Log("Miss! Combo Reset.");
+    }
+
+    public void ResetCombo()
+    {
+        currentCombo = 0;
+        maxCombo = 0;
+        score = 0;
+    }
+}
