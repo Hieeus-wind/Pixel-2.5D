@@ -44,7 +44,7 @@ namespace Aetherlands.Coast.PlayTests
         private const string TravelerPrefabPath = "Assets/Aetherlands/Generated/Networking/NetworkedTraveler.prefab";
         private const string WorldRecordPrefabPath = "Assets/Aetherlands/Generated/Networking/CoastalWorldRecord.prefab";
         private const string SessionConfigAssetPath = "Assets/Aetherlands/Generated/Networking/CoastalSessionConfig.asset";
-        private const string AppVersion = "coastal-exchange-1";
+        private const string AppVersion = CoastalZoneRoomPolicy.PhotonAppVersion;
 
         private static int s_cleanupSceneCounter;
 

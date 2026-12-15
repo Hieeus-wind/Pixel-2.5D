@@ -24,7 +24,7 @@ namespace Aetherlands.Networking
     /// </summary>
     public sealed class CoastalLobbyBrowser : MonoBehaviour, INetworkRunnerCallbacks
     {
-        public const string SharedAppVersion = "coastal-exchange-1";
+        public const string SharedAppVersion = CoastalZoneRoomPolicy.PhotonAppVersion;
 
         NetworkRunner _runner;
         readonly List<LobbyRoomEntry> _rooms = new List<LobbyRoomEntry>();

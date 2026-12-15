@@ -44,6 +44,13 @@ namespace Aetherlands.Networking.Tests
         }
 
         [Test]
+        public void LobbyAndZoneRooms_UseTheSamePhotonAppVersion()
+        {
+            Assert.IsFalse(string.IsNullOrWhiteSpace(CoastalZoneRoomPolicy.PhotonAppVersion));
+            Assert.AreEqual(CoastalZoneRoomPolicy.PhotonAppVersion, CoastalLobbyBrowser.SharedAppVersion);
+        }
+
+        [Test]
         public void ZoneRoomPolicy_PortalSpawnOffsetsSeparateAll8Players()
         {
             var p0 = CoastalZoneRoomPolicy.GetPortalSpawnOffset(0);

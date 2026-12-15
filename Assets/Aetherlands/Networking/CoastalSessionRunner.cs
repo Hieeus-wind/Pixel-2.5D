@@ -318,7 +318,7 @@ namespace Aetherlands.Networking
             cloud.FixedRegion = string.Equals(resolvedRegion, "auto", StringComparison.OrdinalIgnoreCase)
                 ? string.Empty
                 : resolvedRegion;
-            cloud.AppVersion = "coastal-exchange-1";
+            cloud.AppVersion = CoastalZoneRoomPolicy.PhotonAppVersion;
 
             CoastalZoneRoomPolicy.TryParseRoomName(ActiveRoomName, out string parsedChannel, out string parsedZoneId);
             Dictionary<string, SessionProperty> sessionProperties = CoastalZoneRoomPolicy.BuildSessionProperties(

@@ -20,6 +20,12 @@ namespace Aetherlands.Networking
         public const string PropZone = "zn";
         public const string PropVersion = "ver";
 
+        /// <summary>
+        /// Photon AppVersion shared by the lobby browser and every zone room. Peers (and the lobby)
+        /// only see sessions with the same AppVersion, so this must be the single source of truth.
+        /// </summary>
+        public const string PhotonAppVersion = "coastal-exchange-1";
+
         public static string SanitizeChannelName(string raw)
         {
             if (string.IsNullOrWhiteSpace(raw))

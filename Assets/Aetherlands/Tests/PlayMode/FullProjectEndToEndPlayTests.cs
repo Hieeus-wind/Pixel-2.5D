@@ -527,7 +527,7 @@ namespace Aetherlands.Coast.Tests
             Dictionary<string, SessionProperty> sessionProps = CoastalZoneRoomPolicy.BuildSessionProperties(
                 parsedCh,
                 parsedZn,
-                "coastal-exchange-1");
+                CoastalZoneRoomPolicy.PhotonAppVersion);
 
             // Keep background ticking enabled as CoastalSessionRunner does
             Application.runInBackground = true;
@@ -551,7 +551,7 @@ namespace Aetherlands.Coast.Tests
                 var cloud = new FusionAppSettings();
                 globalSettings.AppSettings.CopyTo(cloud);
                 cloud.FixedRegion = "asia";
-                cloud.AppVersion = "coastal-exchange-1";
+                cloud.AppVersion = CoastalZoneRoomPolicy.PhotonAppVersion;
 
                 Task<StartGameResult> startTask = client.StartSharedAsync(
                     roomName,
