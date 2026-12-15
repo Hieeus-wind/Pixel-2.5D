@@ -169,8 +169,44 @@ namespace Aetherlands.Networking
         public void OnObjectEnterAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
         public void OnPlayerJoined(NetworkRunner runner, PlayerRef player) { }
         public void OnPlayerLeft(NetworkRunner runner, PlayerRef player) { }
-        public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason) { }
-        public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason) { }
+        public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason)
+        {
+            // ShutdownAsync() clears _runner before shutting down, so only unexpected drops get here.
+            if (runner == null || runner != _runner)
+            {
+                return;
+            }
+
+            HandleUnexpectedLobbyLoss($"Lobby connection lost ({shutdownReason}).");
+        }
+
+        public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
+        {
+            if (runner == null || runner != _runner)
+            {
+                return;
+            }
+
+            HandleUnexpectedLobbyLoss($"Disconnected from lobby ({reason}).");
+        }
+
+        void HandleUnexpectedLobbyLoss(string reasonText)
+        {
+            NetworkRunner lost = _runner;
+            _runner = null;
+            _isConnecting = false;
+
+            // Destroy is deferred to end of frame, so it is safe inside Fusion's own callback.
+            if (lost != null)
+            {
+                Destroy(lost.gameObject);
+            }
+
+            // Stale rooms would still look joinable, so clear them before telling the UI.
+            _rooms.Clear();
+            OnRoomsUpdated?.Invoke(_rooms);
+            SetStatus($"{reasonText} Press Refresh to retry, or play Solo.");
+        }
         public void OnConnectRequest(NetworkRunner runner, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token) { }
         public void OnConnectFailed(NetworkRunner runner, NetAddress remoteAddress, NetConnectFailedReason reason) { }
 #pragma warning disable CS0618
