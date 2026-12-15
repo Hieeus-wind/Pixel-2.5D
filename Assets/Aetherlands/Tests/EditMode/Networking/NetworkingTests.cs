@@ -200,6 +200,17 @@ namespace Aetherlands.Networking.Tests
         }
 
         [Test]
+        public void SocialRequestPolicy_ProcessesRequestsThatJumpedAheadInsteadOfStalling()
+        {
+            Assert.IsFalse(CoastalSocialRequestPolicy.HasPendingRequest(0, 0), "Nothing sent yet.");
+            Assert.IsTrue(CoastalSocialRequestPolicy.HasPendingRequest(1, 0), "Normal next request.");
+            Assert.IsTrue(CoastalSocialRequestPolicy.HasPendingRequest(3, 1), "Two requests in one tick must not stall the peer.");
+            Assert.IsFalse(CoastalSocialRequestPolicy.HasPendingRequest(3, 3), "Already processed.");
+            Assert.IsFalse(CoastalSocialRequestPolicy.HasPendingRequest(2, 3), "Older sequence is never replayed.");
+            Assert.IsTrue(CoastalSocialRequestPolicy.HasPendingRequest(int.MinValue, int.MaxValue), "Survives int overflow.");
+        }
+
+        [Test]
         public void TradePolicy_ValidatesOfferSpecBounds()
         {
             Assert.IsTrue(CoastalTradePolicy.IsValidOfferSpec(1, 2, "anchovy", 2, "sea_shell", 1));

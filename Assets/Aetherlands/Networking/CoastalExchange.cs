@@ -361,10 +361,12 @@ namespace Aetherlands.Networking
 
                     NetworkedTraveler traveler = avatar.GetComponent<NetworkedTraveler>();
                     TravelerBag bag = Bags[slot];
-                    if (traveler == null || traveler.RequestSequence != unchecked(bag.Processed + 1))
+                    if (traveler == null || !CoastalSocialRequestPolicy.HasPendingRequest(traveler.RequestSequence, bag.Processed))
                     {
                         continue;
                     }
+
+                    // Only the latest command is replicated; skipped intermediate ones were already overwritten.
 
                     bag.Processed = traveler.RequestSequence;
                     Bags.Set(slot, bag);

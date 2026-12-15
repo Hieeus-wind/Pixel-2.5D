@@ -412,4 +412,18 @@ namespace Aetherlands.Networking
             return isAttemptCurrent && !isShuttingDown;
         }
     }
+
+    public static class CoastalSocialRequestPolicy
+    {
+        /// <summary>
+        /// True when a traveler's social RequestSequence is ahead of what the Master already processed.
+        /// A peer can bump the sequence more than once between two Master ticks (e.g. cancel + new offer),
+        /// so "ahead" is required, not "exactly +1": an exact match would ignore that peer forever.
+        /// Uses wrap-safe subtraction so the check survives int overflow.
+        /// </summary>
+        public static bool HasPendingRequest(int requestSequence, int processedSequence)
+        {
+            return unchecked(requestSequence - processedSequence) > 0;
+        }
+    }
 }
