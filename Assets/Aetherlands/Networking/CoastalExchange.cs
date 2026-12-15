@@ -74,6 +74,7 @@ namespace Aetherlands.Networking
         private int _observedCommittedTradeCount;
         private int _observedExchangeFingerprint;
         private bool _exchangeObservationInitialized;
+        private readonly List<int> _onlinePlayerIdsScratch = new List<int>(8);
 
         public event Action OnExchangeUpdated;
 
@@ -442,6 +443,29 @@ namespace Aetherlands.Networking
             if (maxOfferId > NextOfferId)
             {
                 NextOfferId = maxOfferId;
+            }
+
+            PruneMutesForOfflinePeers();
+        }
+
+        private void PruneMutesForOfflinePeers()
+        {
+            uint current = MutedPlayerMask;
+            if (current == 0u)
+            {
+                return;
+            }
+
+            _onlinePlayerIdsScratch.Clear();
+            foreach (PlayerRef active in Runner.ActivePlayers)
+            {
+                _onlinePlayerIdsScratch.Add(active.PlayerId);
+            }
+
+            uint pruned = CoastalMutePolicy.PruneOfflinePlayers(current, _onlinePlayerIdsScratch);
+            if (pruned != current)
+            {
+                MutedPlayerMask = pruned;
             }
         }
 

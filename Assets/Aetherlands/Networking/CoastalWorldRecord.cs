@@ -521,7 +521,7 @@ namespace Aetherlands.Networking
                 return false;
             }
 
-            return (MutedPlayerMask & (1u << PlayerIdToMuteBit(playerId))) != 0u;
+            return (MutedPlayerMask & CoastalMutePolicy.BitForPlayer(playerId)) != 0u;
         }
 
         /// <summary>
@@ -553,11 +553,6 @@ namespace Aetherlands.Networking
                     localTraveler.SubmitAdminCommand(kind, targetPlayerId, argText);
                 }
             }
-        }
-
-        private static int PlayerIdToMuteBit(int playerId)
-        {
-            return (playerId - 1) & 31;
         }
 
         private void ApplyAuthoritativeAdminCommand(AdminWorldCommandKind kind, int targetPlayerId, string argText)
@@ -592,14 +587,14 @@ namespace Aetherlands.Networking
                 case AdminWorldCommandKind.MutePlayer:
                     if (targetPlayerId > 0)
                     {
-                        MutedPlayerMask |= (1u << PlayerIdToMuteBit(targetPlayerId));
+                        MutedPlayerMask |= CoastalMutePolicy.BitForPlayer(targetPlayerId);
                     }
                     break;
 
                 case AdminWorldCommandKind.UnmutePlayer:
                     if (targetPlayerId > 0)
                     {
-                        MutedPlayerMask &= ~(1u << PlayerIdToMuteBit(targetPlayerId));
+                        MutedPlayerMask &= ~CoastalMutePolicy.BitForPlayer(targetPlayerId);
                     }
                     break;
 

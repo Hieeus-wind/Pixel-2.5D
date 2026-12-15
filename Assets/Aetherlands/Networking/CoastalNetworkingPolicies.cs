@@ -413,6 +413,32 @@ namespace Aetherlands.Networking
         }
     }
 
+    public static class CoastalMutePolicy
+    {
+        public static uint BitForPlayer(int playerId)
+        {
+            return playerId > 0 ? 1u << ((playerId - 1) & 31) : 0u;
+        }
+
+        /// <summary>
+        /// Keeps only the mute bits of players still in the room. PlayerIds are reused by Photon,
+        /// so a stale bit would silently mute the next player who gets the same id.
+        /// </summary>
+        public static uint PruneOfflinePlayers(uint mutedMask, IEnumerable<int> onlinePlayerIds)
+        {
+            uint onlineMask = 0u;
+            if (onlinePlayerIds != null)
+            {
+                foreach (int playerId in onlinePlayerIds)
+                {
+                    onlineMask |= BitForPlayer(playerId);
+                }
+            }
+
+            return mutedMask & onlineMask;
+        }
+    }
+
     public static class CoastalSocialRequestPolicy
     {
         /// <summary>

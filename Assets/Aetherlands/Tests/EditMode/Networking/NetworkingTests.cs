@@ -211,6 +211,24 @@ namespace Aetherlands.Networking.Tests
         }
 
         [Test]
+        public void MutePolicy_DropsMuteOfPlayersWhoLeftSoReusedIdsStartUnmuted()
+        {
+            uint muted = CoastalMutePolicy.BitForPlayer(2) | CoastalMutePolicy.BitForPlayer(5);
+
+            // Player 5 left the room: only player 2 stays muted.
+            uint pruned = CoastalMutePolicy.PruneOfflinePlayers(muted, new List<int> { 1, 2, 3 });
+            Assert.AreEqual(CoastalMutePolicy.BitForPlayer(2), pruned);
+
+            // A newcomer who reuses PlayerId 5 must not inherit the old mute.
+            Assert.AreEqual(0u, pruned & CoastalMutePolicy.BitForPlayer(5));
+
+            // Everyone still online: nothing changes. Empty room: all mutes cleared.
+            Assert.AreEqual(muted, CoastalMutePolicy.PruneOfflinePlayers(muted, new List<int> { 2, 5 }));
+            Assert.AreEqual(0u, CoastalMutePolicy.PruneOfflinePlayers(muted, new List<int>()));
+            Assert.AreEqual(0u, CoastalMutePolicy.BitForPlayer(0));
+        }
+
+        [Test]
         public void TradePolicy_ValidatesOfferSpecBounds()
         {
             Assert.IsTrue(CoastalTradePolicy.IsValidOfferSpec(1, 2, "anchovy", 2, "sea_shell", 1));
