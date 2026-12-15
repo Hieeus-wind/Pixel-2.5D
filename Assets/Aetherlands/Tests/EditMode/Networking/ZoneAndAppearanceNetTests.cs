@@ -17,6 +17,32 @@ namespace Aetherlands.Networking.Tests
             Assert.AreEqual("coastal_village", zone);
         }
 
+        [TestCase("Harbor_", "Harbor")]
+        [TestCase("_Harbor", "Harbor")]
+        [TestCase("Harbor___1", "Harbor_1")]
+        [TestCase("Harbor____1", "Harbor_1")]
+        [TestCase("___", CoastalZoneRoomPolicy.DefaultChannel)]
+        [TestCase("Harbor _", "Harbor-")]
+        public void ZoneRoomPolicy_SanitizedChannelNeverContainsSeparator(string raw, string expected)
+        {
+            string channel = CoastalZoneRoomPolicy.SanitizeChannelName(raw);
+            Assert.AreEqual(expected, channel);
+            StringAssert.DoesNotContain(CoastalZoneRoomPolicy.Separator, channel);
+            Assert.IsFalse(channel.StartsWith("_") || channel.EndsWith("_"));
+        }
+
+        [TestCase("Harbor_")]
+        [TestCase("Harbor___1")]
+        [TestCase("_x_")]
+        public void ZoneRoomPolicy_RoomNameRoundTripsForEdgeCaseChannels(string raw)
+        {
+            string room = CoastalZoneRoomPolicy.BuildRoomName(raw, "coastal_village");
+
+            Assert.IsTrue(CoastalZoneRoomPolicy.TryParseRoomName(room, out string ch, out string zone));
+            Assert.AreEqual(CoastalZoneRoomPolicy.SanitizeChannelName(raw), ch);
+            Assert.AreEqual("coastal_village", zone);
+        }
+
         [Test]
         public void ZoneRoomPolicy_PortalSpawnOffsetsSeparateAll8Players()
         {

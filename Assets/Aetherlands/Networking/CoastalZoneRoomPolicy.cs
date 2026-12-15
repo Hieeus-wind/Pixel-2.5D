@@ -44,10 +44,26 @@ namespace Aetherlands.Networking
                 }
             }
 
-            string result = len > 0 ? new string(chars, 0, len) : DefaultChannel;
-            // Avoid accidental double-underscore collisions with separator
-            result = result.Replace(Separator, "_");
-            return string.IsNullOrWhiteSpace(result) ? DefaultChannel : result;
+            // Collapse every run of '_' (a single Replace leaves "___" as "__") and trim '_' at both
+            // ends: a trailing '_' would merge with the "__" separator and break TryParseRoomName.
+            string result = CollapseUnderscores(new string(chars, 0, len)).Trim('_');
+            return result.Length > 0 ? result : DefaultChannel;
+        }
+
+        private static string CollapseUnderscores(string value)
+        {
+            var sb = new System.Text.StringBuilder(value.Length);
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (value[i] == '_' && sb.Length > 0 && sb[sb.Length - 1] == '_')
+                {
+                    continue;
+                }
+
+                sb.Append(value[i]);
+            }
+
+            return sb.ToString();
         }
 
         public static string SanitizeZoneId(string rawZoneId)
